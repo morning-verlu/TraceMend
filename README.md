@@ -14,3 +14,17 @@ TraceMend 是一个面向嘉立创 EDA 专业版的本地改接推演工具，�
 - 在本地重算，提供可以独立复验的测试、命令行输出和交互视图。
 
 工作范围限设计文件内的连接关系。目标由设计者指定，软件不判断更改电路功能是否合理。推演不代替实板测量、工艺审查或电气安全评估。
+
+## 本地试用
+
+Node.js 20 及以上，无需安装依赖。在项目目录执行以下命令，输出为 JSON。前两例应有方案，第三例受上限约束，应返回 NO_PLAN 和退出码 2。
+
+```sh
+node cli.js demo:branch move R4.2 J2.3
+node cli.js demo:branch swap J2.2 J2.3
+node cli.js demo:loop move R4.2 J2.3 --max=1
+node cli.js demo:loop move R4.2 J2.3
+npm test
+```
+
+`move A B` 仅把 A 改归 B 所属网络，B 是网络锚点。程序可以在同一网络的其他可用焊盘跨接。`swap A B` 互换两脚所属网络。教学样本由代码生成，仅测试解析和推演，不能用来打板。
