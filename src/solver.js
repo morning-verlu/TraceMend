@@ -13,6 +13,8 @@ const Rescue = ((G,P) => {
     ensure(a&&b,'找不到指定的焊盘');
     ensure(a.net!==b.net,'两个焊盘已经属于同一网络');
     ensure(['move','swap'].includes(mode),'未知任务类型');
+    for(const id of q.keep||[])ensure(board.atoms.some(p=>p.kind==='LINE'&&p.id===id),'请核对不可切断的线段 ID · '+id);
+    for(const id of q.noSolder||[])ensure(board.pins.has(id),'请核对不可跨接的焊盘 · '+id);
     const nets=[a.net,b.net];
     for(const n of nets)ensure(!board.excluded.has(n),n+' · '+board.excluded.get(n));
     const atoms=board.atoms.filter(s=>nets.includes(s.net)),pins=atoms.filter(s=>s.kind==='PAD');

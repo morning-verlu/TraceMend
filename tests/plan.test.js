@@ -65,3 +65,7 @@ test('independent raster, replay every subset of edits in each winning plan',()=
     }
   }
 });
+test('refuse unknown constraint identifiers instead of ignoring typos',()=>{
+  assert.throws(()=>solve('branch',{keep:['TAP1']}),/线段 ID/);
+  assert.throws(()=>solve('branch',{noSolder:['J2.03']}),/不可跨接/);
+});

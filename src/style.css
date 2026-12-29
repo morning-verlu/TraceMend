@@ -1,0 +1,39 @@
+*{box-sizing:border-box}
+:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#172d2d;background:#f4f6f4;--green:#0d6953;--line:#dce3df;--sub:#5a6f6b;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body,h1,h2,p{margin:0}header{background:#fff;border-bottom:1px solid var(--line)}
+.shell{max-width:1480px;margin:auto;padding:0 4vw}
+.top,.actions,strong,.row,.intro,.tools,.legend,footer,.step,.total,.stat,.scale,#modes{display:flex;align-items:center;justify-content:space-between}
+.top{height:70px}strong{font-size:22px;letter-spacing:-.8px;gap:10px}em{font-weight:600;font-style:normal;font-size:15px;letter-spacing:1px;border-left:1px solid var(--line);padding-left:14px;margin-left:4px}
+.private{font-size:12px;color:var(--green);margin-right:10px}.actions{gap:9px}
+button,select,input{border:1px solid #d6dfdc;border-radius:8px;font:inherit;background:#fff;color:#243936;min-height:37px;padding:0 14px}
+button,select,summary{cursor:pointer}button{font-weight:550;white-space:nowrap}button:disabled{opacity:.44;cursor:default}
+button:hover:not(:disabled),select:hover{border-color:var(--green);background:#edf6f2}.solid,.solid:hover:not(:disabled){background:var(--green);color:white;border-color:var(--green)}.solid:hover:not(:disabled){background:#075641}
+.intro{margin:28px 0 23px;align-items:flex-end;gap:14px}h1{letter-spacing:-1.2px;font-size:clamp(25px,2.3vw,35px);line-height:1.35;margin:6px 0}#source{font:600 12px var(--mono);color:var(--green);letter-spacing:.6px}
+p,small{color:var(--sub)}#subtitle{font-size:14px}
+label{display:grid;font-size:12px;font-weight:550;color:var(--sub);gap:6px;min-width:0}
+select,input{min-height:40px;font-size:14px;font-weight:500;width:100%;padding:0 10px;min-width:0}#scenario{min-width:191px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,388px);gap:16px;align-items:stretch}
+.viewer{background:#102626;color:#e9f7ef;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.tools,.legend{padding:14px 18px;flex-wrap:wrap;gap:8px}.tools{border-bottom:1px solid #ffffff17}
+#modes,.scale{gap:3px}.tools button{background:none;color:#bdceca;border:1px solid transparent;font-size:13px;padding:0 10px;min-height:32px;border-radius:6px}
+.tools button.active{color:#fff;background:#355451;border-color:#52736d}.tools button:hover:not(:disabled){background:#254541;border-color:#62837c}.scale button{padding:0 5px;font:14px var(--mono)}#zoom{font-size:12px}
+#stage{min-height:clamp(340px,29vw,480px);flex:1;position:relative;background:radial-gradient(ellipse at center,#1d4a40a3,transparent 80%),radial-gradient(#b1c5bf29 .85px,transparent 1px) center / 17px 17px;touch-action:none}
+#pcb{position:absolute;inset:0;width:100%;height:100%;user-select:none;cursor:grab}#pcb:active{cursor:grabbing}
+.legend{font-size:12px;color:#d3e6df;justify-content:flex-start;gap:16px;border-top:1px solid #ffffff17}.legend span{display:flex;align-items:center;gap:6px}.legend span:last-child{margin-left:auto}.legend i{height:4px;width:16px;border-radius:2px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px 22px;min-width:0}
+h2{font-size:16px;letter-spacing:-.2px}.pill{background:#e2f6eb;color:#0e704b;font-size:12px;font-weight:600;padding:4px 10px;border-radius:14px}.warn .pill{background:#ffebe5;color:#b54025}
+.total{margin:13px 0;align-items:baseline}.total b{font:600 36px var(--mono);letter-spacing:-2px}.total span{font:18px var(--mono);color:#7c8e89}.total small{font-size:12px}
+.meter{display:flex;gap:4px;margin:4px 0 13px}.meter i{height:6px;background:#19a67d;flex:1;border-radius:3px}.meter .fail{background:#eb6449}
+#proof p,#note p,.step small{font-size:12px;line-height:1.6}#proof.warn p{color:#a83b21}
+#steps{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.step{gap:10px;padding-top:11px;justify-content:start}.step span{min-width:0;overflow-wrap:anywhere}.step b{font:600 13px var(--mono)}.step small{display:block}
+.step button{padding:0 10px;margin-left:auto;min-height:28px;font-size:12px}.step button.off{border:1px dashed #c96b54;color:#b54025}
+.step i{display:grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:#feeee9;font:600 15px var(--mono);font-style:normal;color:#bc4933}.step i.w{background:#efe9fc;color:#784cc7}
+#note{margin-top:17px;padding:11px 12px;background:#f4f7f6;border-radius:8px}#note b{font:600 12px var(--mono)}
+.params,.evidence{margin-top:16px}.row #reset{min-height:20px;font-size:12px;font-weight:500;color:var(--green);border:0;padding:0}
+form{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr auto;gap:12px;margin-top:13px;align-items:end}
+form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-size:13px}.extra{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:12px 0}details p{font-size:13px;max-width:84ch;margin:10px 0}
+#checks{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;margin-top:14px}.pair{display:grid;grid-template-columns:1fr 16px 1fr 2fr;align-items:center;gap:8px;font:13px var(--mono);padding:10px 0;border-top:1px solid #e8eeeb;overflow-wrap:anywhere}
+.pair span{font:12px -apple-system,sans-serif;text-align:right;color:#0d7356}.bad span{color:#bd4024;font-weight:600}.bad{background:#fff5f0}.guide{margin:19px 3px}footer{padding:10px 0 26px;color:#657672;font-size:12px}
+@media(max-width:1000px){.shell{padding:0 20px}.workspace{grid-template-columns:1fr}.intro{margin:20px 0}.panel{padding:17px}.viewer #stage{min-height:clamp(250px,48vw,490px)}}
+@media(max-width:680px){.shell{padding:0 13px}.private,em{display:none}.top{height:60px}strong{font-size:18px;gap:6px}strong svg{width:28px}.actions button{padding:0 9px;font-size:12px}.intro{display:block}.intro label{margin-top:16px;display:flex;align-items:center}#scenario{width:auto;flex:1}.tools{padding:9px}.tools button{padding:0 6px;font-size:12px}.legend{gap:10px;padding:12px}.legend span:last-child{margin:0}.scale{margin-left:auto}form,.extra{grid-template-columns:repeat(2,minmax(0,1fr))}form button{grid-column:1/-1}#checks{grid-template-columns:1fr}.row{gap:10px}.row small{max-width:60%;text-align:right}footer{display:block}footer span{display:block}}

@@ -1,0 +1,853 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TraceMend · 救板台</title>
+<style>*{box-sizing:border-box}
+:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#172d2d;background:#f4f6f4;--green:#0d6953;--line:#dce3df;--sub:#5a6f6b;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body,h1,h2,p{margin:0}header{background:#fff;border-bottom:1px solid var(--line)}
+.shell{max-width:1480px;margin:auto;padding:0 4vw}
+.top,.actions,strong,.row,.intro,.tools,.legend,footer,.step,.total,.stat,.scale,#modes{display:flex;align-items:center;justify-content:space-between}
+.top{height:70px}strong{font-size:22px;letter-spacing:-.8px;gap:10px}em{font-weight:600;font-style:normal;font-size:15px;letter-spacing:1px;border-left:1px solid var(--line);padding-left:14px;margin-left:4px}
+.private{font-size:12px;color:var(--green);margin-right:10px}.actions{gap:9px}
+button,select,input{border:1px solid #d6dfdc;border-radius:8px;font:inherit;background:#fff;color:#243936;min-height:37px;padding:0 14px}
+button,select,summary{cursor:pointer}button{font-weight:550;white-space:nowrap}button:disabled{opacity:.44;cursor:default}
+button:hover:not(:disabled),select:hover{border-color:var(--green);background:#edf6f2}.solid,.solid:hover:not(:disabled){background:var(--green);color:white;border-color:var(--green)}.solid:hover:not(:disabled){background:#075641}
+.intro{margin:28px 0 23px;align-items:flex-end;gap:14px}h1{letter-spacing:-1.2px;font-size:clamp(25px,2.3vw,35px);line-height:1.35;margin:6px 0}#source{font:600 12px var(--mono);color:var(--green);letter-spacing:.6px}
+p,small{color:var(--sub)}#subtitle{font-size:14px}
+label{display:grid;font-size:12px;font-weight:550;color:var(--sub);gap:6px;min-width:0}
+select,input{min-height:40px;font-size:14px;font-weight:500;width:100%;padding:0 10px;min-width:0}#scenario{min-width:191px}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,388px);gap:16px;align-items:stretch}
+.viewer{background:#102626;color:#e9f7ef;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.tools,.legend{padding:14px 18px;flex-wrap:wrap;gap:8px}.tools{border-bottom:1px solid #ffffff17}
+#modes,.scale{gap:3px}.tools button{background:none;color:#bdceca;border:1px solid transparent;font-size:13px;padding:0 10px;min-height:32px;border-radius:6px}
+.tools button.active{color:#fff;background:#355451;border-color:#52736d}.tools button:hover:not(:disabled){background:#254541;border-color:#62837c}.scale button{padding:0 5px;font:14px var(--mono)}#zoom{font-size:12px}
+#stage{min-height:clamp(340px,29vw,480px);flex:1;position:relative;background:radial-gradient(ellipse at center,#1d4a40a3,transparent 80%),radial-gradient(#b1c5bf29 .85px,transparent 1px) center / 17px 17px;touch-action:none}
+#pcb{position:absolute;inset:0;width:100%;height:100%;user-select:none;cursor:grab}#pcb:active{cursor:grabbing}
+.legend{font-size:12px;color:#d3e6df;justify-content:flex-start;gap:16px;border-top:1px solid #ffffff17}.legend span{display:flex;align-items:center;gap:6px}.legend span:last-child{margin-left:auto}.legend i{height:4px;width:16px;border-radius:2px}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px 22px;min-width:0}
+h2{font-size:16px;letter-spacing:-.2px}.pill{background:#e2f6eb;color:#0e704b;font-size:12px;font-weight:600;padding:4px 10px;border-radius:14px}.warn .pill{background:#ffebe5;color:#b54025}
+.total{margin:13px 0;align-items:baseline}.total b{font:600 36px var(--mono);letter-spacing:-2px}.total span{font:18px var(--mono);color:#7c8e89}.total small{font-size:12px}
+.meter{display:flex;gap:4px;margin:4px 0 13px}.meter i{height:6px;background:#19a67d;flex:1;border-radius:3px}.meter .fail{background:#eb6449}
+#proof p,#note p,.step small{font-size:12px;line-height:1.6}#proof.warn p{color:#a83b21}
+#steps{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.step{gap:10px;padding-top:11px;justify-content:start}.step span{min-width:0;overflow-wrap:anywhere}.step b{font:600 13px var(--mono)}.step small{display:block}
+.step button{padding:0 10px;margin-left:auto;min-height:28px;font-size:12px}.step button.off{border:1px dashed #c96b54;color:#b54025}
+.step i{display:grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:#feeee9;font:600 15px var(--mono);font-style:normal;color:#bc4933}.step i.w{background:#efe9fc;color:#784cc7}
+#note{margin-top:17px;padding:11px 12px;background:#f4f7f6;border-radius:8px}#note b{font:600 12px var(--mono)}
+.params,.evidence{margin-top:16px}.row #reset{min-height:20px;font-size:12px;font-weight:500;color:var(--green);border:0;padding:0}
+form{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr auto;gap:12px;margin-top:13px;align-items:end}
+form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-size:13px}.extra{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:12px 0}details p{font-size:13px;max-width:84ch;margin:10px 0}
+#checks{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;margin-top:14px}.pair{display:grid;grid-template-columns:1fr 16px 1fr 2fr;align-items:center;gap:8px;font:13px var(--mono);padding:10px 0;border-top:1px solid #e8eeeb;overflow-wrap:anywhere}
+.pair span{font:12px -apple-system,sans-serif;text-align:right;color:#0d7356}.bad span{color:#bd4024;font-weight:600}.bad{background:#fff5f0}.guide{margin:19px 3px}footer{padding:10px 0 26px;color:#657672;font-size:12px}
+@media(max-width:1000px){.shell{padding:0 20px}.workspace{grid-template-columns:1fr}.intro{margin:20px 0}.panel{padding:17px}.viewer #stage{min-height:clamp(250px,48vw,490px)}}
+@media(max-width:680px){.shell{padding:0 13px}.private,em{display:none}.top{height:60px}strong{font-size:18px;gap:6px}strong svg{width:28px}.actions button{padding:0 9px;font-size:12px}.intro{display:block}.intro label{margin-top:16px;display:flex;align-items:center}#scenario{width:auto;flex:1}.tools{padding:9px}.tools button{padding:0 6px;font-size:12px}.legend{gap:10px;padding:12px}.legend span:last-child{margin:0}.scale{margin-left:auto}form,.extra{grid-template-columns:repeat(2,minmax(0,1fr))}form button{grid-column:1/-1}#checks{grid-template-columns:1fr}.row{gap:10px}.row small{max-width:60%;text-align:right}footer{display:block}footer span{display:block}}
+</style>
+</head><body>
+<header><div class="shell top">
+  <strong><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#113f39"/><path d="M6 24h7l10-12h7M6 12h7m10 12h7" stroke="#aff8c4" stroke-width="3" fill="none"/><g fill="#fff"><circle cx="7" cy="12" r="2.8"/><circle cx="7" cy="24" r="2.8"/><circle cx="29" cy="12" r="2.8"/><circle cx="29" cy="24" r="2.8"/></g></svg>TraceMend <em>救板台</em></strong>
+  <div class="actions"><span class="private">●　离线推演</span><button id="open">打开 PCB</button><button id="save" class="solid">导出报告 ↓</button></div>
+  <input type="file" id="file" hidden accept=".epcb2,.eprj3" multiple>
+</div></header>
+<main class="shell">
+<section class="intro"><div><div id="source"></div><h1 id="headline"></h1><p id="subtitle"></p></div>
+<label>切换任务<select id="scenario"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select></label></section>
+<div class="workspace">
+<section class="viewer">
+  <div class="tools"><div id="modes" role="group" aria-label="推演状态">
+    <button data-mode="after">改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
+  </div><div class="scale"><button id="minus" title="缩小" aria-label="缩小">−</button><button id="zoom" title="复位">100%</button><button id="plus" title="放大" aria-label="放大">＋</button></div></div>
+  <div id="stage"><svg id="pcb" role="img" aria-label="双层板焊盘、铜线和当前改接状态"></svg></div>
+  <div class="legend" id="legend"></div>
+</section>
+<section class="panel" aria-live="polite">
+<div id="proof"></div><div id="steps"></div><div id="note"></div>
+</section>
+</div>
+<section class="panel params">
+  <div class="row"><h2>改接条件</h2><button id="reset">恢复默认</button></div>
+  <form id="setup">
+    <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
+    <label>目标焊盘<select id="from"></select></label>
+    <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
+    <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
+    <button class="solid">重新计算</button>
+    <details><summary>更多限制</summary>
+      <div class="extra"><label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
+      <label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
+      <label>额外净空 (mil)<input id="margin" value="3" type="number" min="0" max="1000" step="0.5"></label></div>
+      <p>多个值用逗号分隔。改接时可在目标网络内另选可用焊盘。跨接按同面焊盘直线距离排序，优先避开窄焊盘。</p>
+    </details>
+  </form>
+</section>
+<section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
+<details class="guide"><summary>导入自己的工程 · 适用范围</summary>
+<p>选择嘉立创 EDA 专业版文件夹工程中的一张 pcb/*.epcb2。可按住 Ctrl 或 ⌘ 同时选择配套 .eprj3 做 UUID 核对。只读本地数据，不上传文件。命令行可指定任意两个路径。</p>
+<p>适合已知低速信号。仅模拟所选网络的焊盘、直线、圆弧、通孔及泪滴。断点按直线段取样，跨接曲线只表达端点关系。底层以虚线投影，坐标始终按顶视图给出，切勿对照背面直接操作。未推断实际覆铜、阻焊开窗、元件遮挡、电压兼容性、信号质量和可焊性。此处仅供工程复核。</p></details>
+<footer><span>TraceMend · 本地计算</span><span>仅核对设计连通性，实物改动前请独立复核</span></footer>
+</main>
+<script>
+// Coordinates in mil, Y up. A primitive is a filled polygon or a stroked polyline.
+const Geo = (() => {
+  'use strict';
+  const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const rad=a=>a*Math.PI/180;
+  function rotate(p,a,c=[0,0]){
+    const s=Math.sin(rad(a)), t=Math.cos(rad(a));
+    return [c[0]+t*p[0]-s*p[1],c[1]+s*p[0]+t*p[1]];
+  }
+  function arc(a,b,degrees){
+    if(!Number.isFinite(degrees)||!degrees||Math.abs(degrees)>=360||!dist(a,b)) throw Error('圆弧退化');
+    const u=rad(degrees), h=0.5/Math.tan(u/2);
+    const c=[(a[0]+b[0])/2-(b[1]-a[1])*h,(a[1]+b[1])/2+(b[0]-a[0])*h];
+    const v=[a[0]-c[0],a[1]-c[1]];
+    // Limit chord error to 0.01 mil and each sweep to 5 degrees.
+    const n=Math.ceil(Math.abs(u)/Math.min(rad(5),Math.sqrt(0.08/dist(c,a))));
+    if(n>4096) throw Error('圆弧过大');
+    return [a,...Array.from({length:n-1},(_,j)=>rotate(v,(j+1)*degrees/n,c)),b];
+  }
+  function path(v){
+    const out=[[v[0],v[1]]];
+    for(let i=2;i<v.length;){
+      if(v[i]==='ARC'){
+        out.push(...arc(out.at(-1),[v[i+2],v[i+3]],v[i+1]).slice(1));i+=4;
+      } else if(v[i]==='L') i++;
+      else {if(typeof v[i]!=='number') throw Error('不支持的铜形状');out.push([v[i],v[i+1]]);i+=2}
+    }
+    return out;
+  }
+  function atom(meta,pts,r=0,filled=false){
+    if(!Number.isFinite(r)||r<0||!pts.length||!pts.every(p=>p.every(Number.isFinite))) throw Error('无效几何 '+meta.id);
+    let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;
+    for(const [a,b] of pts){x=Math.min(x,a);y=Math.min(y,b);X=Math.max(X,a);Y=Math.max(Y,b)}
+    const segments=pts.slice(1).map((p,i)=>[pts[i],p]);
+    if(filled||!segments.length) segments.push([pts.at(-1),pts[0]]);
+    return {...meta,pts,r,filled,segments,box:[x-r,y-r,X+r,Y+r]};
+  }
+  function rect(meta,c,w,h,a){
+    return atom(meta,[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,y])=>rotate([x*w/2,y*h/2],a,c)),0,true);
+  }
+  function inside(p,s){
+    if(!s.filled)return false;
+    let hit=false;
+    for(const [[x,y],[u,v]] of s.segments)
+      if((y>p[1])!==(v>p[1]) && p[0]<(u-x)*(p[1]-y)/(v-y)+x) hit=!hit;
+    return hit;
+  }
+  function foot(p,a,b){
+    const dx=b[0]-a[0],dy=b[1]-a[1];
+    if(!dx&&!dy)return dist(p,a);
+    return dist(p,mix(a,b,Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy)))));
+  }
+  function clearance(p,s){
+    if(inside(p,s)) return -s.r;
+    let d=Infinity;
+    for(const [a,b] of s.segments)d=Math.min(d,foot(p,a,b));
+    return d-s.r;
+  }
+  const cross=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]);
+  function touch(a,b){
+    if(!(a.l&b.l))return false;
+    const [x,y,X,Y]=a.box,[u,v,U,V]=b.box,tol=1e-6;
+    if(x>U+tol||u>X+tol||y>V+tol||v>Y+tol)return false;
+    if(inside(a.pts[0],b)||inside(b.pts[0],a))return true;
+    const d=a.r+b.r+tol;
+    for(const [p,q] of a.segments)for(const [f,g] of b.segments){
+      if(cross(p,q,f)*cross(p,q,g)<0 && cross(f,g,p)*cross(f,g,q)<0)return true;
+      if(foot(p,f,g)<=d||foot(q,f,g)<=d||foot(f,p,q)<=d||foot(g,p,q)<=d)return true;
+    }
+    return false;
+  }
+  return {dist,mix,rotate,arc,path,atom,rect,clearance,touch};
+})();
+if(typeof module!=='undefined')module.exports=Geo;
+
+</script>
+<script>
+const BoardFile = ((G) => {
+  'use strict';
+  const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  function docs(text){
+    let current;
+    const out=[];
+    for(const [line,s0] of text.split(/\r?\n/).entries()){
+      const s=s0.trim();
+      if(!s)continue;
+      const j=s.indexOf('||');
+      check(j>0,'记录格式错误，第 '+(line+1)+' 行');
+      const {type,id}=JSON.parse(s.slice(0,j)),v=JSON.parse(s.slice(j+2).replace(/\|$/,'')||'{}');
+      if(type==='DOCHEAD'){
+        current={...v,rows:[]};out.push(current);
+      }else{
+        check(current,'缺少 DOCHEAD');
+        current.rows.push({type,id,v:v||{}});
+      }
+    }
+    return out;
+  }
+  function padShape(meta,p,part){
+    const back=part.layerId===2, angle=part.angle??0;
+    const center=G.rotate([p.centerX,back?-p.centerY:p.centerY],angle,[part.x,part.y]);
+    const a=angle+(back?-1:1)*(p.padAngle??0), {width:w,height:h,padType:t,radius}=p.defaultPad;
+    check(t!=='POLYGON','不支持异形焊盘 POLYGON · '+meta.id+'，无法核验完整铜形状');
+    check(w>0&&h>0,'焊盘尺寸缺失 '+meta.id);
+    const l=p.layerId===12?3:back?3-p.layerId:p.layerId;
+    check(l===1||l===2||l===3,'焊盘层超出范围');
+    const m={...meta,center,l,w,h,a,t};
+    if(t==='RECT' && !radius)return G.rect(m,center,w,h,a);
+    if(t==='OVAL'||(t==='ELLIPSE'&&w===h)){
+      const r=Math.min(w,h)/2;
+      return G.atom(m,[-1,1].map(k=>G.rotate([k*(w/2-r),k*(h/2-r)],a,center)),r);
+    }
+    throw Error('不支持的焊盘轮廓 '+meta.id+' '+t);
+  }
+  function parse(text,project){
+    const all=docs(text),pcbs=all.filter(d=>d.docType==='PCB');
+    check(pcbs.length===1,'请选择包含单张 PCB 的 .epcb2 文件');
+    const board=pcbs[0], meta=d=>d.rows.find(o=>o.type==='META')?.v;
+    if(project){
+      const list=JSON.parse(project.replace(/^\uFEFF/,'')).profile?.pcbs;
+      check(list&&Object.hasOwn(list,board.uuid),'PCB 的 UUID 不在此 .eprj3 索引中');
+    }
+    const devices=new Map(),footprints=new Map(), parts=new Map(),attrs=new Map(), binding=new Map();
+    const atoms=[],excluded=new Map(),warnings=new Set(),protectedNets=new Set(),labels=new Map(),nets=new Set();
+    const deny=(name,reason)=>{if(name)excluded.set(name,reason)};
+    for(const d of all){
+      if(d.docType==='DEVICE')devices.set(d.uuid,meta(d)?.attributes||{});
+      if(d.docType==='FOOTPRINT')footprints.set(d.uuid,d.rows.filter(o=>o.type==='PAD'));
+    }
+    const idSet=new Set();
+    for(const {id,type,v} of board.rows){
+      if(type==='COMPONENT'){check(!parts.has(id),'器件 ID 重复');parts.set(id,v)}
+      if(type==='ATTR'){
+        if(!attrs.has(v.parentId))attrs.set(v.parentId,new Map());
+        attrs.get(v.parentId).set(v.key,v.value);
+      }
+      if(type==='PAD_NET'){
+        const [,owner,num,key]=JSON.parse(id),k=owner+'/'+key;
+        check(!binding.has(k),'焊盘映射重复 '+id);
+        binding.set(k,{num:String(num),net:v.padNet||''});
+      }
+      if(type==='NET' && (v.differentialName||v.equalLengthGroupName))protectedNets.add(JSON.parse(id)[1]);
+      if(type==='CANVAS'&&v.unit && v.unit!=='mil') warnings.add('源图显示单位为 '+v.unit+'，按专业版原始 mil 坐标解析，请核对已知距离');
+      if(['POUR','POURED','FILL','POLY','REGION'].includes(type)){
+        if(v.netName)deny(v.netName,'含铺铜或特殊铜面，无法验证全部通路');
+        if(type==='POUR'||type==='POURED')warnings.add('未模拟铺铜轮廓，涉及铺铜的网络禁用。邻近覆铜、阻焊和安装空间须人工检查');
+      }
+      if(type==='PAD'){
+        const net=v.netName||'';
+        if(net)nets.add(net);
+        atoms.push(padShape({kind:'PAD',id,pin:'@'+id,net,locked:!!v.locked},v,{x:0,y:0,layerId:1,angle:0}));
+      }
+      if(!['LINE','ARC','VIA','TEARDROP'].includes(type))continue;
+      if(type!=='VIA'&&v.layerId!==1&&v.layerId!==2){
+        deny(v.netName,'含内层或非外层走线');continue;
+      }
+      check(!idSet.has(id),'铜对象 ID 重复 '+id);idSet.add(id);
+      const m={kind:type,id,l:v.layerId,net:v.netName||'',locked:!!v.locked};
+      if(type==='VIA'){
+        if(v.viaType!=='NORMAL'&&v.viaType)deny(m.net,'非普通通孔');
+        check(v.viaDiameter>0,'过孔缺直径');
+        atoms.push(G.atom({...m,l:3},[[v.centerX,v.centerY]],v.viaDiameter/2));
+      }else if(type==='TEARDROP'){
+        atoms.push(G.atom(m,G.path(v.path),0,true));
+      }else{
+        const a=[v.startX,v.startY],b=[v.endX,v.endY];
+        check(v.width>0,'导线缺宽度');
+        atoms.push(G.atom(m,type==='LINE'?[a,b]:G.arc(a,b,v.angle),v.width/2));
+      }
+    }
+    const seen=new Map();
+    for(const [key,part] of parts){
+      const attr=k=>attrs.get(key)?.get(k)??part.attrs?.[k];
+      const device=devices.get(attr('Device')),fp=footprints.get(attr('Footprint')||device?.Footprint);
+      const ref=attr('Designator')||key;
+      check([1,2].includes(part.layerId),'元件层不支持 '+ref);
+      labels.set(ref,[part.x,part.y]);
+      if(!fp)continue;
+      for(const {id,v} of fp){
+        const k=key+'/'+id,link=binding.get(k),net=link?.net||'',base=ref+'.'+(link?.num||v.num);
+        let pin=base;
+        if(link){
+          check(String(v.num)===link.num,'封装管脚编号不一致 '+pin);
+          binding.delete(k);
+        }
+        if(v.specialPad?.length||v.plated===false&&v.layerId===12||Math.hypot(v.padOffsetX||0,v.padOffsetY||0)>0.01)
+          deny(net,'有特殊、非电镀或偏心焊盘');
+        if(net){
+          if(seen.has(pin)){
+            deny(net,'多个焊盘共用管脚编号 '+pin);deny(seen.get(pin),'多个焊盘共用管脚编号 '+pin);
+            pin+='@'+key+'/'+id;
+          }
+          seen.set(pin,net);nets.add(net);
+        }
+        atoms.push(padShape({kind:'PAD',id:k,pin,ref,net,locked:!!part.locked||!!v.locked},v,part));
+      }
+    }
+    check(!binding.size,'缺少封装或焊盘映射 '+[...binding.keys()].slice(0,3).join(' '));
+    for(const name of nets){
+      if(protectedNets.has(name)||/(?:GND|VCC|VDD|VEE|VBAT|VBUS|VSS|VIN|VOUT|USB|HDMI|MIPI|DDR|PCIE|SWCLK|SWDIO|CLOCK|CLK|XTAL|^X(?:IN|CIN|OUT)|NRST|RESET|^[-+]|\d+V\d*|_D[PNM]$)/i.test(name))
+        deny(name,'电源、时钟、复位、高速或受约束网络');
+    }
+    check(nets.size>0,'没有可识别的焊盘网络');
+    return {name:meta(board)?.title||'PCB',uuid:board.uuid,atoms,labels,nets,excluded,warnings:[...warnings],parts:parts.size,
+      pins:new Map(atoms.filter(a=>a.kind==='PAD'&&a.net).map(a=>[a.pin,a]))};
+  }
+  return {parse};
+})(typeof module==='undefined'?Geo:require('./geometry'));
+if(typeof module!=='undefined')module.exports=BoardFile;
+
+</script>
+<script>
+// Independent topology check. Scan-convert the original two copper layers, remove
+// rectangular swaths, then flood-fill pixels. No use of the vector graph or its cuts.
+const PixelProof = (() => {
+  'use strict';
+  function inspect(task,cuts,wires,step=1){
+    if(![0.5,1,2].includes(step))throw Error('栅格步长无效');
+    const atoms=task.atoms;
+    const lo=j=>Math.floor(Math.min(...atoms.map(p=>p.box[j]))/step)-3;
+    const x0=lo(0),y0=lo(1);
+    const W=Math.ceil(Math.max(...atoms.map(p=>p.box[2]))/step)-x0+4;
+    const H=Math.ceil(Math.max(...atoms.map(p=>p.box[3]))/step)-y0+4;
+    const size=W*H;
+    if(size>12000000)throw Error('超出独立复算的图幅上限，请缩小范围');
+    const grid=new Uint8Array(size*2);
+    const local=([x,y])=>[x/step-x0,y/step-y0];
+    const at=(p,l)=>{const [x,y]=local(p);return Math.round(x)+Math.round(y)*W+(l===2?size:0)};
+    const links=new Map();
+    function bridge(a,b){
+      if(!links.has(a))links.set(a,[]);
+      if(!links.has(b))links.set(b,[]);
+      links.get(a).push(b);links.get(b).push(a);
+    }
+    const pins=new Map();
+    for(const p of atoms){
+      const xy=p.pts.map(local),r=p.r/step;
+      for(const layer of [1,2]){
+        if(!(p.l&layer))continue;
+        const base=layer===1?0:size;
+        if(p.filled){
+          for(let y=Math.ceil(p.box[1]/step-y0); y<=p.box[3]/step-y0;y++){
+            const xs=[];
+            for(let i=0;i<xy.length;i++){
+              const [u,v]=xy[i],[a,b]=xy[(i+1)%xy.length];
+              if((v>y)!==(b>y))xs.push(u+(a-u)*(y-v)/(b-v));
+            }
+            xs.sort((a,b)=>a-b);
+            for(let k=1;k<xs.length;k+=2)grid.fill(1,base+y*W+Math.ceil(xs[k-1]),base+y*W+1+Math.floor(xs[k]));
+          }
+        }else{
+          for(let i=0;i<Math.max(1,xy.length-1);i++){
+            const [a,b]=xy[i],[u,v]=xy[i+1]||xy[i],dx=u-a,dy=v-b,d2=dx*dx+dy*dy;
+            for(let y=Math.ceil(Math.min(b,v)-r);y<=Math.max(b,v)+r;y++){
+              for(let x=Math.ceil(Math.min(a,u)-r);x<=Math.max(a,u)+r;x++){
+                const t=d2?Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/d2)):0;
+                if((x-a-t*dx)**2+(y-b-t*dy)**2<=r*r)grid[base+y*W+x]=1;
+              }
+            }
+          }
+        }
+      }
+      if(p.l===3){
+        const c=p.center||p.pts[0];
+        bridge(at(c,1),at(c,2));
+      }
+      if(p.kind==='PAD')pins.set(p.pin,at(p.center,p.l===2?2:1));
+    }
+    for(const cut of cuts){
+      const p=atoms.find(a=>a.kind==='LINE'&&a.id===cut.id);
+      if(!p)throw Error('断点未对应直线');
+      const [[u,v],[a,b]]=p.pts, len=Math.hypot(a-u,b-v);
+      const dx=(a-u)/len,dy=(b-v)/len;
+      const [cx,cy]=local(cut.c),e=Math.ceil((p.r+6)/step);
+      for(let y=Math.max(1,Math.floor(cy-e));y<=Math.min(H-2,cy+e);y++)
+        for(let x=Math.max(1,Math.floor(cx-e));x<=Math.min(W-2,cx+e);x++){
+          if(Math.abs((x-cx)*dx+(y-cy)*dy)*step<=3&&Math.abs((x-cx)*dy-(y-cy)*dx)*step<=p.r+1)
+            grid[(p.l===2?size:0)+y*W+x]=0;
+        }
+    }
+    for(const w of wires)bridge(pins.get(w.a),pins.get(w.b));
+    for(const [id,k] of pins)if(!grid[k])throw Error('栅格采样遗漏焊盘 '+id);
+    const queue=new Int32Array(size*2);
+    let color=1;
+    for(const start of pins.values()){
+      if(grid[start]!==1)continue;
+      color++;let head=0,tail=0;
+      function visit(k){if(grid[k]===1){grid[k]=color;queue[tail++]=k}}
+      visit(start);
+      while(head<tail){
+        const k=queue[head++];
+        visit(k-1);visit(k+1);visit(k+W);visit(k-W);
+        if(links.has(k))for(const j of links.get(k))visit(j);
+      }
+    }
+    const pairs=[];
+    const names=[...pins.keys()];
+    for(let j=0;j<names.length;j++)for(let i=j+1;i<names.length;i++){
+      const a=names[j],b=names[i],is=grid[pins.get(a)]===grid[pins.get(b)],want=task.target.get(a)===task.target.get(b);
+      pairs.push({a,b,is,want,ok:is===want});
+    }
+    return {stepMil:step,width:W,height:H,ok:pairs.every(p=>p.ok),pairs};
+  }
+  return {inspect};
+})();
+if(typeof module!=='undefined')module.exports=PixelProof;
+
+</script>
+<script>
+const Rescue = ((G,P) => {
+  'use strict';
+  const mil=0.0254, gap=6;
+  function ensure(ok,why){if(!ok)throw Error(why)}
+  function groups(n){
+    const parents=Array.from({length:n},(_,i)=>i);
+    function root(i){while(i!==parents[i]){parents[i]=parents[parents[i]];i=parents[i]}return i}
+    function join(i,j){i=root(i);j=root(j);if(i===j)return false;parents[j]=i;return true}
+    return {root,join};
+  }
+  function task(board,q){
+    const {from,to,mode='move'}=q,a=board.pins.get(from),b=board.pins.get(to);
+    ensure(a&&b,'找不到指定的焊盘');
+    ensure(a.net!==b.net,'两个焊盘已经属于同一网络');
+    ensure(['move','swap'].includes(mode),'未知任务类型');
+    for(const id of q.keep||[])ensure(board.atoms.some(p=>p.kind==='LINE'&&p.id===id),'请核对不可切断的线段 ID · '+id);
+    for(const id of q.noSolder||[])ensure(board.pins.has(id),'请核对不可跨接的焊盘 · '+id);
+    const nets=[a.net,b.net];
+    for(const n of nets)ensure(!board.excluded.has(n),n+' · '+board.excluded.get(n));
+    const atoms=board.atoms.filter(s=>nets.includes(s.net)),pins=atoms.filter(s=>s.kind==='PAD');
+    ensure(pins.length<=32&&atoms.length<=500,'超过局部模型上限（32 焊盘、500 个铜对象）');
+    ensure(nets.every(n=>pins.filter(p=>p.net===n).length>=2),'每个网络至少需要两个已知焊盘');
+    const target=new Map(pins.map(p=>[p.pin,p.net]));
+    target.set(from,b.net);
+    if(mode==='swap')target.set(to,a.net);
+    // A named foreign trace touching either edited net invalidates the model.
+    for(const s of board.atoms)if(!nets.includes(s.net))
+      for(const p of atoms)ensure(!G.touch(p,s),'邻接铜有冲突 '+p.id+' / '+s.id);
+    const t={board,q:{...q,mode},nets,target,pins,atoms};
+    const orig=connect(t,[],[]);
+    for(const [i,p] of pins.entries())for(const m of pins.slice(i+1)){
+      const same=orig.at.get(p.pin)===orig.at.get(m.pin);
+      ensure(same===(p.net===m.net),'原板几何与网名不一致 · '+p.pin+' / '+m.pin+(same?' 已经相连':' 未连通'));
+    }
+    return t;
+  }
+  function split(s,c){
+    const [a,b]=s.pts,k=(s.r+gap/2)/G.dist(a,b);
+    ensure(c.t>k&&c.t<1-k,'断点越界');
+    return [G.atom(s,[a,G.mix(a,b,c.t-k)],s.r),G.atom(s,[G.mix(a,b,c.t+k),b],s.r)];
+  }
+  // Connectivity comes only from geometry and the currently enabled jumpers.
+  function connect(t,cuts,wires){
+    const remove=new Map(cuts.map(c=>[c.id,c]));
+    const pieces=t.atoms.flatMap(s=>remove.has(s.id)?split(s,remove.get(s.id)):[s]);
+    const g=groups(pieces.length),pinIndex=new Map();
+    for(const [i,p] of pieces.entries()){
+      if(p.kind==='PAD')pinIndex.set(p.pin,i);
+      for(let j=0;j<i;j++)if(G.touch(p,pieces[j]))g.join(i,j);
+    }
+    for(const {a,b} of wires){
+      ensure(pinIndex.has(a)&&pinIndex.has(b),'跨接点越界');
+      g.join(pinIndex.get(a),pinIndex.get(b));
+    }
+    const at=new Map([...pinIndex].map(([p,i])=>[p,g.root(i)]));
+    const pairs=[];
+    for(const [i,p] of t.pins.entries())for(const k of t.pins.slice(i+1)){
+      const a=p.pin,b=k.pin,want=t.target.get(a)===t.target.get(b),is=at.get(a)===at.get(b);
+      pairs.push({a,b,want,is,ok:want===is});
+    }
+    return {at,pairs,pieces,ok:pairs.every(p=>p.ok),root:g.root};
+  }
+  function sites(t){
+    const blocked=new Set(t.q.keep||[]),out=[];
+    const margin=t.q.margin??3;
+    ensure(Number.isFinite(margin)&&margin>=0&&margin<=1000,'净空参数无效');
+    for(const s of t.atoms){
+      if(s.kind!=='LINE'||s.locked||blocked.has(s.id))continue;
+      const [a,b]=s.pts,len=G.dist(a,b), radius=s.r+gap/2;
+      if(len<=2*(radius+margin))continue;
+      let best;
+      // One point per straight element, selected among 19 interior samples.
+      for(let j=1;j<20;j++){
+        const f=j/20, c=G.mix(a,b,f);
+        let space=Math.min(f,1-f)*len-radius;
+        if(space<margin)continue;
+        for(const p of t.board.atoms){
+          if(p===s||!(s.l&p.l))continue;
+          const [x,y,X,Y]=p.box,r=space+radius;
+          if(c[0]<x-r||c[0]>X+r||c[1]<y-r||c[1]>Y+r)continue;
+          space=Math.min(space,G.clearance(c,p)-radius);
+          if(space<margin)break;
+        }
+        if(space>=margin && (!best||space>best.clearance))best={id:s.id,l:s.l,t:f,c,clearance:space,net:s.net};
+      }
+      if(best)out.push(best);
+    }
+    return out.sort((a,b)=>a.id.localeCompare(b.id,'en'));
+  }
+  // Kruskal on the post-cut islands, using only allowed, same-face pads.
+  function bridges(t,state){
+    if(state.pairs.some(p=>p.is&&!p.want))return null;
+    const g=groups(state.pieces.length),pin=p=>t.board.pins.get(p),at=p=>state.at.get(p);
+    const stop=new Set(t.q.noSolder||[]),wires=[];
+    const edges=state.pairs.filter(p=>p.want&&!p.is).map(({a,b})=>{
+      const p=pin(a),q=pin(b);
+      if(p.locked||q.locked||stop.has(a)||stop.has(b)||!(p.l&q.l))return null;
+      const span=G.dist(p.center,q.center)*mil;
+      const fine=Math.min(p.w,p.h,q.w,q.h)*mil<0.4;
+      return {a,b,span,fine,l:p.l&q.l&1?1:2};
+    }).filter(Boolean).sort((a,b)=>Number(a.fine)-Number(b.fine)||a.span-b.span);
+    for(const e of edges)if(g.join(at(e.a),at(e.b)))wires.push(e);
+    return state.pairs.every(p=>!p.want||g.root(at(p.a))===g.root(at(p.b)))?wires:null;
+  }
+  function verify(t,cuts,wires){
+    const vector=connect(t,cuts,wires);
+    const checks=[1,0.5].map(step=>P.inspect(t,cuts,wires,step));
+    const agree=checks.every(test=>test.pairs.every((p,i)=>{
+      const v=vector.pairs[i];
+      return v&&p.a===v.a&&p.b===v.b&&p.is===v.is;
+    }));
+    return {vector,agree,checks:checks.map(({pairs,...info})=>info)};
+  }
+  function plan(board,q){
+    const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0};
+    ensure(options.length<=42,'候选过多，请缩小网络或锁定不可动线段');
+    const max=q.maxCuts??2;
+    ensure([0,1,2].includes(max),'只支持 0、1 或 2 个断点上限');
+    const solutions=[];
+    const test=cuts=>{
+      stats.tried++;
+      const state=connect(t,cuts,[]),wires=bridges(t,state);
+      if(!wires)return;
+      const replay=connect(t,cuts,wires);
+      ensure(replay.ok,'内部复核未通过');
+      solutions.push({cuts,wires,span:wires.reduce((a,b)=>a+b.span,0),fine:wires.filter(w=>w.fine).length,
+        space:Math.min(...cuts.map(c=>c.clearance)),pairs:replay.pairs});
+    };
+    test([]);
+    if(!solutions.length&&max>=1)for(const c of options)test([c]);
+    if(!solutions.length&&max>=2)for(let i=0;i<options.length;i++)for(let j=0;j<i;j++)test([options[j],options[i]]);
+    solutions.sort((a,b)=>a.wires.length-b.wires.length||a.fine-b.fine||a.span-b.span||b.space-a.space);
+    if(solutions.length){
+      const {cuts,wires}=solutions[0];
+      const replay=verify(t,cuts,wires);
+      ensure(replay.agree&&replay.vector.ok,'矢量与双精度栅格推演不一致，拒绝给出首选方案');
+      solutions[0].raster=replay.checks;
+    }
+    return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
+  }
+  function report(result){
+    const {t,stats,solutions,reason}=result;
+    const best=solutions[0];
+    return {schema:'tracemend/1',board:t.board.name,uuid:t.board.uuid,units:{geometry:'mil',span:'mm'},
+      assumptions:'PAD/LINE/ARC/VIA/TEARDROP, 6 mil virtual gap. Connectivity only. No process sign-off.',
+      warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,
+      candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
+  }
+  return {task,sites,connect,verify,plan,report};
+})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'));
+if(typeof module!=='undefined')module.exports=Rescue;
+
+</script>
+<script>
+// Original reduced fixtures, encoded in the same record grammar as .epcb2.
+// These are test circuits, not complete CAD projects or fabricable boards.
+const Lab = (variant='branch')=>{
+  const rows=[];
+  const put=(type,id,v)=>rows.push(JSON.stringify({type,id})+'||'+JSON.stringify(v)+'|');
+  const doc=(docType,uuid)=>put('DOCHEAD',undefined,{docType,uuid});
+  function footprint(id,positions){
+    doc('FOOTPRINT',id);
+    positions.forEach(([x,y,w,h,l=1],i)=>put('PAD','p'+i,{
+      num:String(i+1),layerId:l,centerX:x,centerY:y,defaultPad:{padType:l===12?'ELLIPSE':'RECT',width:w,height:h}
+    }));
+  }
+  footprint('SO16',Array.from({length:16},(_,i)=>[i<8?-148:148,(i<8?3.5-i:i-11.5)*50,60,15]));
+  footprint('Header',Array.from({length:6},(_,i)=>[0,250-i*100,58,58,12]));
+  footprint('Chip',[[-38,0,42,43],[38,0,42,43]]);
+  doc('PCB','demo-'+variant);
+  put('META','META',{title:'TM–16 / '+variant});
+  function place(ref,fp,x,y,angle,nets){
+    put('COMPONENT',ref,{x,y,angle,layerId:1,attrs:{Footprint:fp,Designator:ref}});
+    nets.forEach((net,i)=>put('PAD_NET',JSON.stringify(['PAD_NET',ref,String(i+1),'p'+i]),{padNet:net}));
+  }
+  const A='P402',B='P403';
+  place('U1','SO16',320,405,0,['','SDA','SCL','ALERT','EN','','','','REF','SENSE','',B,'',A,'','VDD']);
+  place('J2','Header',1330,330,0,['',A,B,'SENSE','REF','']);
+  place('R4','Chip',907,685,180,['LED_K',A]);
+  place('D1','Chip',1095,685,0,['LED_K','GND']);
+  place('J1','Header',48,405,0,['','SDA','SCL','ALERT','EN','']);
+  place('C1','Chip',634,680,0,['VDD','GND']);
+  place('C2','Chip',598,83,0,['REF','GND']);
+  function route(prefix,netName,coords,layerId=1){
+    for(let i=1;i<coords.length;i++){
+      const [startX,startY]=coords[i-1],[endX,endY]=coords[i];
+      put('LINE',prefix+i,{startX,startY,endX,endY,width:12,layerId,netName,
+        locked:variant==='locked'&&prefix==='tap'});
+    }
+  }
+  route('main',A,[[468,480],[869,480],[1330,480]]);
+  route('tap',A,[[869,480],[869,685]]);
+  route('alt',B,[[468,380],[600,380],[668,312],[1015,312],[1083,380],[1330,380]]);
+  route('led','LED_K',[[945,685],[1057,685]]);
+  route('v','VDD',[[468,580],[542,580],[596,634],[596,680]]);
+  route('a','SENSE',[[468,280],[518,230],[715,230],[748,263],[1313,263],[1330,280]]);
+  route('b','REF',[[468,230],[468,175],[560,83]]);
+  route('c','REF',[[560,83],[742,83],[839,180],[1330,180]]);
+  for(const [i,net] of ['SDA','SCL','ALERT','EN'].entries()){
+    route('io'+i+'-',net,[[172,530-i*50],[152,530-i*50],[152-Math.abs(25-i*50)*0.6,555-i*100],[48,555-i*100]]);
+  }
+  for(const [j,x,y] of [[0,672,680],[1,1133,685],[2,636,83]])
+    put('VIA','ground'+j,{netName:'GND',centerX:x,centerY:y,viaDiameter:24,holeDiameter:12});
+  route('ret','GND',[[636,83],[636,644],[672,680],[1128,680],[1133,685]],2);
+  if(variant==='loop'){
+    for(const [i,x,y] of [[1,800,480],[2,869,650]])put('VIA','v'+i+'b',{netName:A,centerX:x,centerY:y,viaDiameter:24,holeDiameter:12,viaType:'NORMAL'});
+    route('bypass',A,[[800,480],[800,581],[869,650]],2);
+  }
+  return rows.join('\n');
+};
+if(typeof module!=='undefined')module.exports=Lab;
+
+</script>
+<!-- optional local example -->
+<script>
+// Top view in board coordinates. The bottom side is projected, not mirrored.
+const Drawing=(()=>{
+  const svg=document.querySelector('#pcb'),$=id=>document.getElementById(id);
+  let rect,scale=1,offset=[0,0],drag;
+  const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const top=p=>[p[0],-p[1]];
+  function view(){
+    if(!rect)return;
+    const [x,y,w,h]=rect,dx=w/scale,dy=h/scale;
+    svg.setAttribute('viewBox',[x+w/2-dx/2+offset[0],y+h/2-dy/2+offset[1],dx,dy].join(' '));
+    $('zoom').textContent=Math.round(scale*100)+'%';
+  }
+  function reset(){scale=1;offset=[0,0];view()}
+  function zoom(k){scale=Math.max(0.6,Math.min(12,scale*k));view()}
+  $('zoom').onclick=reset;$('minus').onclick=()=>zoom(0.8);$('plus').onclick=()=>zoom(1.25);
+  svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...offset]};
+  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
+  svg.onpointermove=e=>{
+    if(!drag)return;
+    const s=svg.getScreenCTM().a;
+    offset=[drag[2]+(drag[0]-e.clientX)/s,drag[3]+(drag[1]-e.clientY)/s];view();
+  };
+  function text(x,y,s,size,fill='#f5f2e6',anchor='middle'){
+    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="600" fill="'+fill+'" stroke="#132c2b" stroke-width="'+size*.23+'" stroke-linejoin="round" paint-order="stroke">'+esc(s)+'</text>';
+  }
+  function dot([x,y],r,fill,stroke='none',w=0){
+    return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
+  }
+  const colors=['#ffc46a','#52ded9'],wire='#dab7ff',coral='#ff7b64';
+  function shape(s,color){
+    const path=s.pts.map(p=>top(p).map(v=>+v.toFixed(3)).join(',')).join(' ');
+    const dash=s.l===2&&s.kind!=='PAD'?' stroke-dasharray="14 7"':'';
+    const title='<title>'+esc([s.pin||s.id,s.net,s.l===2?'底面':s.l===3?'通孔':'顶面'].join(' · '))+'</title>';
+    const body=s.pts.length===1||s.pts.length===2&&Geo.dist(...s.pts)===0?dot(top(s.pts[0]),s.r,color):
+      s.filled?'<polygon points="'+path+'" fill="'+color+'"/>':
+      '<polyline points="'+path+'" stroke="'+color+'" stroke-width="'+(s.r*2)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"'+dash+'/>';
+    return '<g>'+title+body+((s.l===3&&s.center)||s.kind==='VIA'?dot(top(s.center||s.pts[0]),s.kind==='VIA'?s.r*.52:Math.min(s.w,s.h)*.24,'#0d2421'):'')+'</g>';
+  }
+  function draw(board,t,replay,cuts,wires,fit){
+    const active=t?.atoms||board.atoms,full=board.uuid?.startsWith('demo-');
+    const frame=full?board.atoms:active;
+    const minX=Math.min(...frame.map(s=>s.box[0])),minY=-Math.max(...frame.map(s=>s.box[3]));
+    const maxX=Math.max(...frame.map(s=>s.box[2])),maxY=-Math.min(...frame.map(s=>s.box[1]));
+    const w=maxX-minX,h=maxY-minY,u=Math.max(w/1400,h/800,0.17);
+    rect=[minX-105*u,minY-105*u,w+210*u,h+210*u];
+    let s='<defs><linearGradient id="brd" x2=".6" y2="1"><stop stop-color="#225048"/><stop offset="1" stop-color="#153832"/></linearGradient></defs>';
+    if(full){
+      s+='<rect x="-27" y="-775" width="1430" height="777" rx="36" fill="url(#brd)" stroke="#709a81" stroke-width="3"/>';
+      for(const c of [[24,-723],[24,-50],[1353,-723],[1353,-43]])s+=dot(c,23,'#0b2924','#9d9c75',7);
+      s+='<rect x="205" y="-626" width="230" height="442" rx="10" fill="#182225" stroke="#54716c" stroke-width="3"/>';
+      s+=dot([233,-592],11,'#3b4a4b')+text(320,-413,'U1',33)+text(320,-370,'TM16',22,'#a4b6ae');
+      for(const [a,x,y] of [['R4',907,685],['D1',1095,685],['C1',634,680],['C2',598,83]]){
+        s+='<rect x="'+(x-34)+'" y="'+(-y-19)+'" width="68" height="38" fill="'+(a==='D1'?'#d9b04d':'#162121')+'"/>';
+        s+=text(x,-y-39,a,23,'#abc7bc');
+      }
+      s+=text(1090,-62,'TM–16  /  REV A',24,'#a3c5b2');
+      s+=text(98,-659,'J1',22,'#a3c5b2')+text(1330,-640,'J2',22,'#a3c5b2');
+    }
+    const selected=new Set(active);
+    for(const p of board.atoms){
+      if(t&&selected.has(p))continue;
+      if(p.box[2]<rect[0]||p.box[0]>rect[0]+rect[2]||-p.box[1]<rect[1]||-p.box[3]>rect[1]+rect[3])continue;
+      s+=shape(p,p.kind==='PAD'?(full?'#ac9f72':'#686f58'):p.kind==='VIA'?'#587968':full?'#578171':'#38534c');
+    }
+    if(t){
+      const {pieces,root,at}=replay;
+      const color=new Map();
+      for(const p of t.pins){
+        const group=at.get(p.pin),n=t.target.get(p.pin);
+        if(!color.has(group))color.set(group,n);else if(color.get(group)!==n)color.set(group,null);
+      }
+      pieces.forEach((p,i)=>{
+        const group=root(i);
+        const name=color.has(group)?color.get(group):p.net;
+        const hue=(!cuts.length&&!wires.length)?colors[t.nets.indexOf(p.net)]:name?colors[t.nets.indexOf(name)]:coral;
+        s+=shape(p,hue);
+      });
+      for(const [i,c] of cuts.entries()){
+        const [x,y]=top(c.c),r=19*u;
+        s+=dot([x,y],r*1.55,'#112725',coral,3*u)+'<path d="M'+(x-r*.64)+' '+(y-r*.64)+' l'+(r*1.28)+' '+(r*1.28)+'m0 '+(-r*1.28)+'l'+(-r*1.28)+' '+(r*1.28)+'" stroke="'+coral+'" stroke-width="'+6*u+'" stroke-linecap="round"/>';
+        s+=text(x+39*u,y+31*u,'×'+(c.step||i+1),27*u,coral,'start');
+      }
+      for(const [i,j] of wires.entries()){
+        const a=top(board.pins.get(j.a).center),b=top(board.pins.get(j.b).center);
+        const dx=b[0]-a[0],dy=b[1]-a[1],d=Geo.dist(a,b),v=(i%2?1:-1)*Math.min(d*.19,u*146);
+        const mid=[(a[0]+b[0])/2-v*dy/(d||1),(a[1]+b[1])/2+v*dx/(d||1)];
+        const path='M'+a+' Q'+mid+' '+b;
+        for(const [c,sw] of [['#112927',19],[wire,9]])s+='<path d="'+path+'" stroke="'+c+'" stroke-linecap="round" stroke-width="'+sw*u+'" fill="none"/>';
+        for(const pt of [a,b])s+=dot(pt,12*u,wire,'#412e56',4*u);
+      }
+      const used=[];
+      for(const p of t.pins){
+        const [x,y]=top(p.center),d=Math.max(31*u,Math.max(p.w,p.h)/2+10*u);
+        const edge=!full&&p.l===3&&(y-minY<h*.22||maxY-y<h*.22);
+        if(edge){
+          const ty=y+(y-minY<h*.22?-1:1)*(d+13*u)+8*u;
+          s+=text(x,ty,p.pin,28*u);
+          continue;
+        }
+        const right=(x-minX)<w*.55||p.ref==='R4';
+        let tx=x+(right?1:-1)*(d+7*u),ty=y+(p.ref==='R4'?48:9)*u;
+        if(full&&p.ref!=='R4')ty-=24*u;
+        if(full&&p.ref==='R4'){tx=x-42*u;ty=y+8*u}
+        const anchor=full&&p.ref==='R4'?'end':right?'start':'end';
+        while(used.some(q=>Math.abs(tx-q[0])<120*u&&Math.abs(ty-q[1])<33*u))ty+=35*u;
+        used.push([tx,ty]);
+        if(Math.abs(ty-y)>22*u)s+='<path d="M'+x+' '+y+' L'+tx+' '+(ty-8*u)+'" stroke="#dadbc5" stroke-width="'+1.5*u+'"/>';
+        s+=text(tx,ty,p.pin,29*u,'#f5fff9',anchor);
+      }
+    }
+    svg.innerHTML='<g font-family="ui-monospace,Consolas,monospace">'+s+'</g>';
+    if(fit)reset();else view();
+    $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
+      '<span style="color:'+coral+'">⊗ 断点</span><span><i style="background:'+wire+'"></i>跨接</span><span>顶视 · 底层虚线</span>';
+  }
+  return {draw,esc};
+})();
+
+</script>
+<script>
+(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id),esc=Drawing.esc;
+  const input=$('file'),scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')];
+  let board,result,report,fileBoard,cuts,wires,chosen,mode;
+  const official=typeof LocalExample==='undefined'?null:LocalExample;
+  if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
+  const list=x=>x.split(/[ ,，]+/).filter(Boolean);
+  function load(){
+    const k=scenario.value;
+    board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k));
+    const demo=k!=='file'&&k!=='real',real=k==='real';
+    const pins=[...board.pins.values()];
+    const avail=pins.filter(p=>!board.excluded.has(p.net));
+    const first=real?'R4.2':demo?(k==='swap'?'J2.2':'R4.2'):avail[0]?.pin||pins[0].pin;
+    const other=real?'H2.17':demo?'J2.3':avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin;
+    const opts=pins.sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true})).map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
+    $('from').innerHTML=$('to').innerHTML=opts;
+    $('from').value=first;$('to').value=other;$('type').value=k==='swap'?'swap':'move';
+    $('block').value=$('keep').value='';$('margin').value='3';$('limit').value=k==='locked'?'1':'2';
+    $('source').textContent=(demo?'教学电路  /  ':real?'官方示例  /  RA6E2  /  ':'本地文件  /  ')+board.name+'   ·   '+board.parts+' 个器件';
+    updateLabel();calculate();
+  }
+  function updateLabel(){$('toLabel').firstElementChild.textContent=$('type').value==='swap'?'与此焊盘互换':'接入此焊盘所在网络'}
+  $('type').onchange=updateLabel;
+  function calculate(){
+    $('save').disabled=false;$('save').textContent='导出报告 ↓';
+    const from=$('from').value,to=$('to').value,swap=$('type').value==='swap',a=board.pins.get(from),b=board.pins.get(to);
+    const req={mode:$('type').value,from,to,keep:list($('keep').value),noSolder:list($('block').value),maxCuts:Number($('limit').value),margin:Number($('margin').value)};
+    const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
+    $('headline').textContent=swap?'互换 '+from+' 和 '+to:led?'把指示灯改接到 '+b.net:'把 '+from+' 改接到 '+b.net;
+    $('subtitle').textContent=(swap?'交换两脚所属的网络':'仅移动 '+from+'，从 '+a.net+' 接到 '+b.net)+'。其余引脚的连接必须保持原样。';
+    try{
+      result=Rescue.plan(board,req);
+      report=Rescue.report(result);
+      chosen=result.solutions[0];
+      if(chosen){
+        chosen.cuts.forEach((c,i)=>c.step=i+1);
+        show('after',true);
+      }
+      else empty(result.reason);
+    }catch(e){
+      result=null;report={status:'REFUSED',reason:e.message,request:req};empty(e.message);
+    }
+  }
+  function empty(msg){
+    chosen=null;
+    for(const b of modes){b.disabled=true;b.classList.remove('active')}
+    $('proof').className='warn';
+    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">停止推演</span></div><h1>未给出方案</h1><p>'+esc(msg)+'</p>';
+    $('steps').innerHTML='<p>检查原版布线、目标网络及下方的限制条件。未找到候选不代表无法改接。</p>';
+    $('checks').textContent='无已验证方案。';$('method').textContent='';
+    $('note').innerHTML='<p>'+esc(board.warnings.join('。')||'只读分析，原始文件保持不变。')+'</p>';
+    Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
+  }
+  function show(which,fit=false){
+    if(!chosen)return;
+    if(which!=='custom'){
+      const {cuts:c,wires:w}=chosen;
+      cuts=which==='before'?[]:which==='cut'?c.slice(1):[...c];
+      wires=which==='before'?[]:which==='wire'?w.slice(1):[...w];
+    }
+    mode=which;
+    const {t}=result;
+    const {vector,agree,checks}=Rescue.verify(t,cuts,wires);
+    const fail=vector.pairs.filter(p=>!p.ok),n=vector.pairs.length,ok=!fail.length&&agree;
+    const detail=fail[0];
+    const why=!agree?'两种算法结论不同，请人工复核。':ok?'所选网络的全部焊盘对符合改接目标。':detail.a+' 和 '+detail.b+(detail.is?' 意外连通。':' 应通却断开。');
+    for(const b of modes){b.disabled=false;b.classList.toggle('active',which===b.dataset.mode)}
+    $('proof').className=ok?'':'warn';
+    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">'+(ok?'符合目标':!agree?'需人工复核':which==='before'?'尚未改接':fail.length+' 对不符')+'</span></div>'+
+      '<div class="total"><div><b>'+(n-fail.length)+'</b><span> / '+n+'</span></div><small>符合目标的焊盘对</small></div>'+
+      '<div class="meter">'+[...vector.pairs].sort((a,b)=>b.ok-a.ok).map(p=>'<i class="'+(p.ok?'':'fail')+'"></i>').join('')+'</div><p>'+esc(why)+'</p>';
+    function item(op,index,wire){
+      const on=(wire?wires:cuts).includes(op);
+      const head=wire?op.a+' ↔ '+op.b:op.id+' · '+(op.l===1?'顶层':'底层');
+      const body=wire?'直线跨度 '+op.span.toFixed(2)+' mm'+(op.fine?' · 含窄焊盘':''):'('+op.c.map(x=>x.toFixed(1)).join(', ')+') mil';
+      return '<div class="step"><i class="'+(wire?'w':'')+'">'+(wire?'W':'×')+(index+1)+'</i><span><b>'+esc(head)+'</b><small>'+esc(body)+'</small></span><button data-index="'+index+'" data-wire="'+(+wire)+'" class="'+(on?'':'off')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'">'+(on?'跳过':'恢复')+'</button></div>';
+    }
+    $('steps').innerHTML='<div class="row"><h2>推演步骤</h2><small>'+cuts.length+' 处断开 · '+wires.length+' 处跨接</small></div>'+chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
+    $('note').innerHTML='<p><b>'+result.stats.tried+'</b> 组断点组合 · <b>'+result.solutions.length+'</b> 组矢量可行解</p><p>'+(agree?'矢量与 1 / 0.5 mil 栅格结论一致':'栅格与矢量存在分歧')+'</p>';
+    $('checks').innerHTML=[...vector.pairs].sort((a,b)=>a.ok-b.ok).map(p=>'<div class="pair '+(p.ok?'':'bad')+'"><b>'+esc(p.a)+'</b>↔<b>'+esc(p.b)+'</b><span>'+(p.ok?'✓ ':'✕ ')+(p.want?'应通':'应断')+' · '+(p.is?'已通':'已断')+'</span></div>').join('');
+    $('method').textContent='当前状态 / '+(board.warnings.length?'未计覆铜与装配空间':'设计文件连通性');
+    Drawing.draw(board,t,vector,cuts,wires,fit);
+    report.replay={mode,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
+  }
+  $('steps').onclick=e=>{
+    const b=e.target.closest('button');if(!b||!chosen)return;
+    const isW=+b.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+b.dataset.index];
+    const j=arr.indexOf(op);if(j===-1)arr.push(op);else arr.splice(j,1);
+    cuts.sort((a,b)=>chosen.cuts.indexOf(a)-chosen.cuts.indexOf(b));
+    wires.sort((a,b)=>chosen.wires.indexOf(a)-chosen.wires.indexOf(b));
+    show('custom');
+  };
+  modes.forEach(b=>b.onclick=()=>show(b.dataset.mode));
+  scenario.onchange=load;$('reset').onclick=load;
+  $('setup').oninput=()=>{$('save').disabled=true;$('save').textContent='请先重新计算'};
+  $('setup').onsubmit=e=>{e.preventDefault();calculate()};
+  $('open').onclick=()=>input.click();
+  input.onchange=async()=>{
+    try{
+      const fs=[...input.files],boards=fs.filter(f=>/\.epcb2$/i.test(f.name)),ix=fs.filter(f=>/\.eprj3$/i.test(f.name));
+      if(boards.length!==1||ix.length>1)throw Error('请选择一张 pcb/*.epcb2，可附带一份 .eprj3 索引。');
+      fileBoard=BoardFile.parse(await boards[0].text(),ix.length?await ix[0].text():null);
+      if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
+      scenario.value='file';load();
+    }catch(e){alert('未导入文件。'+e.message+'。保留上一个案例。')}
+    input.value='';
+  };
+  $('save').onclick=()=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
+    a.download='TraceMend-'+(report.board||'check')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  };
+  if(official)scenario.value='real';
+  load();
+})();
+
+</script>
+</body></html>

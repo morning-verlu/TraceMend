@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TraceMend · 救板台</title>
+<link rel="stylesheet" href="src/style.css">
+</head><body>
+<header><div class="shell top">
+  <strong><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#113f39"/><path d="M6 24h7l10-12h7M6 12h7m10 12h7" stroke="#aff8c4" stroke-width="3" fill="none"/><g fill="#fff"><circle cx="7" cy="12" r="2.8"/><circle cx="7" cy="24" r="2.8"/><circle cx="29" cy="12" r="2.8"/><circle cx="29" cy="24" r="2.8"/></g></svg>TraceMend <em>救板台</em></strong>
+  <div class="actions"><span class="private">●　离线推演</span><button id="open">打开 PCB</button><button id="save" class="solid">导出报告 ↓</button></div>
+  <input type="file" id="file" hidden accept=".epcb2,.eprj3" multiple>
+</div></header>
+<main class="shell">
+<section class="intro"><div><div id="source"></div><h1 id="headline"></h1><p id="subtitle"></p></div>
+<label>切换任务<select id="scenario"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select></label></section>
+<div class="workspace">
+<section class="viewer">
+  <div class="tools"><div id="modes" role="group" aria-label="推演状态">
+    <button data-mode="after">改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
+  </div><div class="scale"><button id="minus" title="缩小" aria-label="缩小">−</button><button id="zoom" title="复位">100%</button><button id="plus" title="放大" aria-label="放大">＋</button></div></div>
+  <div id="stage"><svg id="pcb" role="img" aria-label="双层板焊盘、铜线和当前改接状态"></svg></div>
+  <div class="legend" id="legend"></div>
+</section>
+<section class="panel" aria-live="polite">
+<div id="proof"></div><div id="steps"></div><div id="note"></div>
+</section>
+</div>
+<section class="panel params">
+  <div class="row"><h2>改接条件</h2><button id="reset">恢复默认</button></div>
+  <form id="setup">
+    <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
+    <label>目标焊盘<select id="from"></select></label>
+    <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
+    <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
+    <button class="solid">重新计算</button>
+    <details><summary>更多限制</summary>
+      <div class="extra"><label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
+      <label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
+      <label>额外净空 (mil)<input id="margin" value="3" type="number" min="0" max="1000" step="0.5"></label></div>
+      <p>多个值用逗号分隔。改接时可在目标网络内另选可用焊盘。跨接按同面焊盘直线距离排序，优先避开窄焊盘。</p>
+    </details>
+  </form>
+</section>
+<section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
+<details class="guide"><summary>导入自己的工程 · 适用范围</summary>
+<p>选择嘉立创 EDA 专业版文件夹工程中的一张 pcb/*.epcb2。可按住 Ctrl 或 ⌘ 同时选择配套 .eprj3 做 UUID 核对。只读本地数据，不上传文件。命令行可指定任意两个路径。</p>
+<p>适合已知低速信号。仅模拟所选网络的焊盘、直线、圆弧、通孔及泪滴。断点按直线段取样，跨接曲线只表达端点关系。底层以虚线投影，坐标始终按顶视图给出，切勿对照背面直接操作。未推断实际覆铜、阻焊开窗、元件遮挡、电压兼容性、信号质量和可焊性。此处仅供工程复核。</p></details>
+<footer><span>TraceMend · 本地计算</span><span>仅核对设计连通性，实物改动前请独立复核</span></footer>
+</main>
+<script src="src/geometry.js"></script>
+<script src="src/board.js"></script>
+<script src="src/raster.js"></script>
+<script src="src/solver.js"></script>
+<script src="examples/lab.js"></script>
+<!-- optional local example -->
+<script src="src/draw.js"></script>
+<script src="src/app.js"></script>
+</body></html>
