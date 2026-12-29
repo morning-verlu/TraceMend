@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+local/
+*.log
+*.epcb2
+*.eprj3
+__pycache__/
