@@ -14,7 +14,7 @@ test('CLI distinguishes a match, exhausted search, and invalid requests',()=>{
     'demo:branch move R4.2 J2.3 --keep=tap1,main1','demo:branch move R4.2 J2.3 --margin=300']){
     const out=run(arg,2);assert.equal(out.status,'NO_PLAN');assert.equal(out.best,null);
   }
-  for(const arg of ['--max=3','--margin=-1','--margin=name','--keep=TAP1','--block=absent','--unknown=1']){
+  for(const arg of ['--max=5','--max=2.5','--margin=-1','--margin=name','--keep=TAP1','--block=absent','--unknown=1']){
     const out=run('demo:branch move R4.2 J2.3 '+arg,1);
     assert.equal(out.status,'REFUSED');assert(out.reason);
   }

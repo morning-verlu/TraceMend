@@ -92,13 +92,14 @@
     $('proof').className='warn';
     $('proof').innerHTML='<div class="status"><div><strong>'+Icon('warn')+'未给出方案</strong><p>'+esc(reason)+'</p><button class="link" id="change">调整条件 '+Icon('right')+'</button></div></div>';
     $('change').onclick=()=>edit('limit');
-    const relax=result&&+committed.limit<2;
-    $('steps').innerHTML='<p style="margin:12px 0">当前限制下未得到可核验的结果。请先确认原板布线与目标，再调整约束。</p>'+
-      (relax?'<button id="relax">最多允许 2 个断点并重算</button>':'');
-    if(relax)$('relax').onclick=()=>{put({...committed,limit:2});calculate()};
+    const required=result?.certificate.minimum;
+    const relax=required!=null&&required>+committed.limit&&required<=4;
+    $('steps').innerHTML='<p style="margin:12px 0">请确认原板布线、目标焊盘及可用端点。未找到方案仅对当前候选集有效。</p>'+
+      (relax?'<button id="relax">最多允许 '+required+' 个断点并重算</button>':'');
+    if(relax)$('relax').onclick=()=>{put({...committed,limit:String(required)});calculate()};
     $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
     $('diagnose').hidden=true;$('whyTab').disabled=true;
-    $('note').textContent=board.warnings.join('。');
+    $('note').innerHTML=certificate()+'<p>'+esc(board.warnings.join('。'))+'</p>';
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
   }
   function diagnose(){
@@ -108,7 +109,7 @@
     $('diagActions').hidden=!d.available;
     $('diagCount').textContent=d.available?d.masks+' 种操作组合 · '+d.distinct+' 种通断状态':'未生成';
     $('diagHelp').textContent=d.available?'区分这 '+d.distinct+' 种状态最少需要核对 '+d.checks.length+' 对焊盘。可改动下面的模拟结果，观察哪些漏步能解释它。':d.reason;
-    if(!d.available)return;
+    if(!d.available){delete report.observation;return}
     $('observations').innerHTML=d.checks.map(p=>'<label><span>'+esc(p.a)+' ↔ '+esc(p.b)+'　'+(p.want?'应通':'应断')+'</span><select><option value="?">未知</option><option value="1">通</option><option value="0">断</option></select></label>').join('');
     const values=[...$('observations').querySelectorAll('select')];
     function answer(){
@@ -126,6 +127,14 @@
     $('observations').onchange=answer;
     $('autoFill').onclick=()=>set(true);$('clearChecks').onclick=()=>set(false);
     set(true);
+  }
+  function certificate(){
+    const d=result?.certificate;
+    if(!d||d.minimum==null)return '';
+    return '<details class="bound"><summary>'+Icon('spark')+'为什么至少需要 '+d.minimum+' 个断点？'+Icon('down')+'</summary>'+
+      '<p>在当前候选中，下列冲突路径不共用断点。每条都要断开至少一次。</p>'+
+      d.paths.map((p,i)=>'<div><b>'+esc(p.from+' ↔ '+p.to)+'</b><small>'+esc(p.sites.join(' → '))+'</small></div>').join('')+
+      '<p>切断 '+esc(d.oneCut.join('、'))+' 即可隔离两组。实际跨接还需满足同面和禁接限制。</p></details>';
   }
   function show(which,fit=false){
     if(!chosen)return;
@@ -165,7 +174,7 @@
     }
     $('steps').innerHTML=chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
     $('note').innerHTML='<div class="stamp">'+Icon(agree?'pass':'warn')+(agree?'矢量与两种栅格结果一致':'矢量和栅格结果不同')+'</div>'+
-      '<p>已检查 '+result.stats.tried+' 组断点组合，找到 '+result.solutions.length+' 组矢量可行解。</p>'+
+      '<p>'+result.stats.sites+' 个候选点 · '+result.stats.tried+' 组几何回放 · '+result.solutions.length+' 组矢量可行解</p>'+certificate()+
       '<p>点击步骤定位，关闭右侧开关模拟遗漏。</p>'+
       (board.warnings.length?'<p>未模拟相邻铺铜与装配空间。</p>':'');
     $('pairTotal').textContent=n;

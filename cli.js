@@ -5,7 +5,7 @@ const B=require('./src/board'),R=require('./src/solver'),Lab=require('./examples
 function main(args){
   const [src,mode,from,to,...params]=args;
   if(!src||src==='--help'){
-    console.log('node cli.js demo:branch move R4.2 J2.3\nnode cli.js <board.epcb2> <move|swap> <from> <to> [--project=path.eprj3] [--max=2] [--keep=id,id] [--block=pin,pin] [--margin=mil]');
+    console.log('node cli.js demo:branch move R4.2 J2.3\nnode cli.js <board.epcb2> <move|swap> <from> <to> [--project=path.eprj3] [--max=0..4] [--keep=id,id] [--block=pin,pin] [--margin=mil]');
     return;
   }
   const query={mode,from,to};

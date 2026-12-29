@@ -1,4 +1,4 @@
-const Rescue = ((G,P,D) => {
+const Rescue = ((G,P,D,C) => {
   'use strict';
   const mil=0.0254, gap=6;
   function ensure(ok,why){if(!ok)throw Error(why)}
@@ -42,7 +42,7 @@ const Rescue = ((G,P,D) => {
   // Connectivity comes only from geometry and the currently enabled jumpers.
   function connect(t,cuts,wires){
     const remove=new Map(cuts.map(c=>[c.id,c]));
-    const pieces=t.atoms.flatMap(s=>remove.has(s.id)?split(s,remove.get(s.id)):[s]);
+    const pieces=t.atoms.flatMap(s=>s.kind==='LINE'&&remove.has(s.id)?split(s,remove.get(s.id)):[s]);
     const g=groups(pieces.length),pinIndex=new Map();
     for(const [i,p] of pieces.entries()){
       if(p.kind==='PAD')pinIndex.set(p.pin,i);
@@ -112,23 +112,26 @@ const Rescue = ((G,P,D) => {
     return {vector,agree,checks:checks.map(({pairs,...info})=>info)};
   }
   function plan(board,q){
-    const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0};
-    ensure(options.length<=42,'候选过多，请缩小网络或锁定不可动线段');
+    const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0,expanded:0};
+    ensure(options.length<=96,'候选过多，请缩小网络或锁定不可动线段');
     const max=q.maxCuts??2;
-    ensure([0,1,2].includes(max),'只支持 0、1 或 2 个断点上限');
+    ensure(Number.isInteger(max)&&max>=0&&max<=4,'断点上限应为 0 到 4 的整数');
+    const graph=C.build(t,options,connect),certificate=graph.certificate();
     const solutions=[];
     const test=cuts=>{
-      stats.tried++;
-      const state=connect(t,cuts,[]),wires=bridges(t,state);
+
+      const state=connect(t,cuts,[]);
+      ensure(!state.pairs.some(p=>p.is&&!p.want),'候选断口与物理铜路结论不一致，停止推演');
+      const wires=bridges(t,state);
       if(!wires)return;
       const replay=connect(t,cuts,wires);
       ensure(replay.ok,'内部复核未通过');
       solutions.push({cuts,wires,span:wires.reduce((a,b)=>a+b.span,0),fine:wires.filter(w=>w.fine).length,
         space:Math.min(...cuts.map(c=>c.clearance)),pairs:replay.pairs});
     };
-    test([]);
-    if(!solutions.length&&max>=1)for(const c of options)test([c]);
-    if(!solutions.length&&max>=2)for(let i=0;i<options.length;i++)for(let j=0;j<i;j++)test([options[j],options[i]]);
+    if(certificate.minimum!==null)for(let depth=certificate.minimum;depth<=max&&!solutions.length;depth++){
+      graph.search(depth,test,stats);
+    }
     solutions.sort((a,b)=>a.wires.length-b.wires.length||a.fine-b.fine||a.span-b.span||b.space-a.space);
     if(solutions.length){
       const {cuts,wires}=solutions[0];
@@ -137,17 +140,22 @@ const Rescue = ((G,P,D) => {
       solutions[0].raster=replay.checks;
       solutions[0].diagnostics=D.build(t,solutions[0],connect);
     }
-    return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
+    const reason=solutions.length?'':certificate.minimum===null?
+      certificate.blockedPair.join(' 与 ')+' 在断开全部候选后仍然连通，请核对锁定段或净空。':
+      certificate.minimum>max?'存在 '+certificate.minimum+' 条不共用候选断点的冲突路径，至少需要 '+certificate.minimum+' 个断点，当前只允许 '+max+' 个。':
+      '在当前断点上限和可用焊盘范围内未找到可复核方案';
+    return {t,options,stats,solutions,reason,certificate};
   }
   function report(result){
     const {t,stats,solutions,reason}=result;
     const best=solutions[0];
     return {schema:'tracemend/1',board:t.board.name,uuid:t.board.uuid,units:{geometry:'mil',span:'mm'},
       assumptions:'PAD/LINE/ARC/VIA/TEARDROP, 6 mil virtual gap. Connectivity only. No process sign-off.',
-      warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,
+      warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,certificate:result.certificate,
       candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
   }
   return {task,sites,connect,verify,plan,report};
 })(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'),
-   typeof module==='undefined'?Probes:require('./probes'));
+   typeof module==='undefined'?Probes:require('./probes'),
+   typeof module==='undefined'?CutGraph:require('./cutgraph'));
 if(typeof module!=='undefined')module.exports=Rescue;

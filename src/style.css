@@ -193,3 +193,8 @@ input::file-selector-button{cursor:pointer;background:#353c47;color:#eee;border:
 body,.workspace{grid-template-columns:minmax(0,1fr)}
 main,header,footer,.popover,.popover strong,.popover p{min-width:0}
 @media(max-width:850px){.workspace>#trace{width:auto;overflow-wrap:anywhere}.workspace>.popover{width:auto}}
+.bound{border-radius:8px;border:1px solid #343b44;margin:12px 0;background:#20252c;overflow:hidden}
+.bound summary{display:flex;align-items:center;gap:7px;cursor:pointer;padding:11px 10px;color:#dde1e5;font-weight:550;font-size:12px;list-style:none}
+.bound summary::-webkit-details-marker{display:none}.bound summary:hover{background:#2d333a}.bound summary svg{width:16px;height:16px;color:var(--brand);flex:none}
+.bound summary svg:last-child{margin-left:auto;color:var(--weak)}.bound[open] summary svg:last-child{transform:rotate(180deg)}
+#note .bound p{margin:0;padding:0 12px 11px}.bound>div{padding:0 12px 12px;overflow-wrap:anywhere}.bound b,.bound small{font:12px/1.6 var(--mono);display:block}

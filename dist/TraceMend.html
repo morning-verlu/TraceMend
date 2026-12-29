@@ -199,6 +199,11 @@ input::file-selector-button{cursor:pointer;background:#353c47;color:#eee;border:
 body,.workspace{grid-template-columns:minmax(0,1fr)}
 main,header,footer,.popover,.popover strong,.popover p{min-width:0}
 @media(max-width:850px){.workspace>#trace{width:auto;overflow-wrap:anywhere}.workspace>.popover{width:auto}}
+.bound{border-radius:8px;border:1px solid #343b44;margin:12px 0;background:#20252c;overflow:hidden}
+.bound summary{display:flex;align-items:center;gap:7px;cursor:pointer;padding:11px 10px;color:#dde1e5;font-weight:550;font-size:12px;list-style:none}
+.bound summary::-webkit-details-marker{display:none}.bound summary:hover{background:#2d333a}.bound summary svg{width:16px;height:16px;color:var(--brand);flex:none}
+.bound summary svg:last-child{margin-left:auto;color:var(--weak)}.bound[open] summary svg:last-child{transform:rotate(180deg)}
+#note .bound p{margin:0;padding:0 12px 11px}.bound>div{padding:0 12px 12px;overflow-wrap:anywhere}.bound b,.bound small{font:12px/1.6 var(--mono);display:block}
 </style>
 </head>
 <body>
@@ -277,7 +282,7 @@ main,header,footer,.popover,.popover strong,.popover p{min-width:0}
   <form id="setup">
     <div class="grid">
       <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
-      <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
+      <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option><option value="3">3 处</option><option value="4">4 处</option></select></label>
       <label>目标焊盘<select id="from"></select></label>
       <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
     </div>
@@ -711,7 +716,100 @@ if(typeof module!=='undefined')module.exports=Probes;
 
 </script>
 <script>
-const Rescue = ((G,P,D) => {
+// A cut certificate over *sampled* LINE sites, not over continuous coordinates.
+// Split every option once and contract fixed copper. Reclosing a gap is a unit
+// edge. We never use this graph as a substitute for the final physical replay.
+const CutGraph=(()=>{
+  'use strict';
+  function build(t,options,connect){
+    const base=connect(t,options,[]),adj=new Map(),left=new Map(),right=new Map();
+    for(const [pin,root] of base.at){
+      const group=t.target.get(pin)===t.nets[0]?left:right;
+      if(!group.has(root))group.set(root,pin);
+    }
+    const ends=new Map(options.map(c=>[c.id,[]]));
+    base.pieces.forEach((p,i)=>{if(p.kind==='LINE'&&ends.has(p.id))ends.get(p.id).push(base.root(i))});
+    function add(a,b,k,dir){
+      if(!adj.has(a))adj.set(a,[]);
+      adj.get(a).push({a,b,k,dir});
+    }
+    const edges=options.map(({id},k)=>{
+      const roots=ends.get(id);
+      if(roots.length!==2)throw Error('断口端点数量异常 '+id);
+      const [a,b]=roots;
+      if(a!==b){add(a,b,k,1);add(b,a,k,-1)}
+      return {a,b,k};
+    });
+    function route(valid){
+      const queue=[...left.keys()],seen=new Map(queue.map(a=>[a,null]));
+      for(let j=0;j<queue.length;j++){
+        const u=queue[j];
+        if(right.has(u)){
+          const path=[];
+          let a=u;
+          while(seen.get(a)){
+            const arc=seen.get(a);path.push(arc);a=arc.a;
+          }
+          return {path:path.reverse(),from:left.get(a),to:right.get(u)};
+        }
+        for(const e of adj.get(u)||[]){
+          if(seen.has(e.b)||!valid(e))continue;
+          seen.set(e.b,e);queue.push(e.b);
+        }
+      }
+      return {seen};
+    }
+    function certificate(){
+      const flow=edges.map(()=>0);
+      let count=0,hit;
+      // Reverse residual arcs cancel previous choices. Capacities are undirected.
+      while((hit=route(e=>flow[e.k]*e.dir<1)).path){
+        if(hit.path.length===0)return {minimum:null,blockedPair:[hit.from,hit.to],paths:[],oneCut:[]};
+        for(const e of hit.path)flow[e.k]+=e.dir;
+        count++;
+      }
+      const oneCut=edges.filter(e=>hit.seen.has(e.a)!==hit.seen.has(e.b)).map(e=>options[e.k].id);
+      const paths=[];
+      // Decompose final integral flow, not its potentially overlapping augmentations.
+      for(let i=0;i<count;i++){
+        const r=route(e=>flow[e.k]===e.dir);
+        if(!r.path?.length)throw Error('无法重建断点下界证明');
+        paths.push({from:r.from,to:r.to,sites:r.path.map(e=>options[e.k].id)});
+        for(const e of r.path)flow[e.k]=0;
+      }
+      if(oneCut.length!==count)throw Error('最小割与独立路径数不相等');
+      return {minimum:count,paths,oneCut};
+    }
+    function search(limit,check,stats){
+      const visited=new Set();
+      function visit(removed){
+        const keys=[...removed].sort((a,b)=>a-b);
+        const key=keys.join(',');
+        if(visited.has(key))return;
+        visited.add(key);
+        if(++stats.expanded>25000)throw Error('超过搜索节点预算，请缩小范围。未判定无解');
+        const bad=route(e=>!removed.has(e.k));
+        if(!bad.path){
+          if(++stats.tried>1000)throw Error('超过几何回放预算，请缩小范围。未判定无解');
+          check(keys.map(i=>options[i]));return;
+        }
+        if(keys.length>=limit)return;
+        // Every feasible extension must remove at least one site on this path.
+        for(const e of bad.path){
+          removed.add(e.k);visit(removed);removed.delete(e.k);
+        }
+      }
+      visit(new Set());
+    }
+    return {certificate,search};
+  }
+  return {build};
+})();
+if(typeof module!=='undefined')module.exports=CutGraph;
+
+</script>
+<script>
+const Rescue = ((G,P,D,C) => {
   'use strict';
   const mil=0.0254, gap=6;
   function ensure(ok,why){if(!ok)throw Error(why)}
@@ -755,7 +853,7 @@ const Rescue = ((G,P,D) => {
   // Connectivity comes only from geometry and the currently enabled jumpers.
   function connect(t,cuts,wires){
     const remove=new Map(cuts.map(c=>[c.id,c]));
-    const pieces=t.atoms.flatMap(s=>remove.has(s.id)?split(s,remove.get(s.id)):[s]);
+    const pieces=t.atoms.flatMap(s=>s.kind==='LINE'&&remove.has(s.id)?split(s,remove.get(s.id)):[s]);
     const g=groups(pieces.length),pinIndex=new Map();
     for(const [i,p] of pieces.entries()){
       if(p.kind==='PAD')pinIndex.set(p.pin,i);
@@ -825,23 +923,26 @@ const Rescue = ((G,P,D) => {
     return {vector,agree,checks:checks.map(({pairs,...info})=>info)};
   }
   function plan(board,q){
-    const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0};
-    ensure(options.length<=42,'候选过多，请缩小网络或锁定不可动线段');
+    const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0,expanded:0};
+    ensure(options.length<=96,'候选过多，请缩小网络或锁定不可动线段');
     const max=q.maxCuts??2;
-    ensure([0,1,2].includes(max),'只支持 0、1 或 2 个断点上限');
+    ensure(Number.isInteger(max)&&max>=0&&max<=4,'断点上限应为 0 到 4 的整数');
+    const graph=C.build(t,options,connect),certificate=graph.certificate();
     const solutions=[];
     const test=cuts=>{
-      stats.tried++;
-      const state=connect(t,cuts,[]),wires=bridges(t,state);
+
+      const state=connect(t,cuts,[]);
+      ensure(!state.pairs.some(p=>p.is&&!p.want),'候选断口与物理铜路结论不一致，停止推演');
+      const wires=bridges(t,state);
       if(!wires)return;
       const replay=connect(t,cuts,wires);
       ensure(replay.ok,'内部复核未通过');
       solutions.push({cuts,wires,span:wires.reduce((a,b)=>a+b.span,0),fine:wires.filter(w=>w.fine).length,
         space:Math.min(...cuts.map(c=>c.clearance)),pairs:replay.pairs});
     };
-    test([]);
-    if(!solutions.length&&max>=1)for(const c of options)test([c]);
-    if(!solutions.length&&max>=2)for(let i=0;i<options.length;i++)for(let j=0;j<i;j++)test([options[j],options[i]]);
+    if(certificate.minimum!==null)for(let depth=certificate.minimum;depth<=max&&!solutions.length;depth++){
+      graph.search(depth,test,stats);
+    }
     solutions.sort((a,b)=>a.wires.length-b.wires.length||a.fine-b.fine||a.span-b.span||b.space-a.space);
     if(solutions.length){
       const {cuts,wires}=solutions[0];
@@ -850,19 +951,24 @@ const Rescue = ((G,P,D) => {
       solutions[0].raster=replay.checks;
       solutions[0].diagnostics=D.build(t,solutions[0],connect);
     }
-    return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
+    const reason=solutions.length?'':certificate.minimum===null?
+      certificate.blockedPair.join(' 与 ')+' 在断开全部候选后仍然连通，请核对锁定段或净空。':
+      certificate.minimum>max?'存在 '+certificate.minimum+' 条不共用候选断点的冲突路径，至少需要 '+certificate.minimum+' 个断点，当前只允许 '+max+' 个。':
+      '在当前断点上限和可用焊盘范围内未找到可复核方案';
+    return {t,options,stats,solutions,reason,certificate};
   }
   function report(result){
     const {t,stats,solutions,reason}=result;
     const best=solutions[0];
     return {schema:'tracemend/1',board:t.board.name,uuid:t.board.uuid,units:{geometry:'mil',span:'mm'},
       assumptions:'PAD/LINE/ARC/VIA/TEARDROP, 6 mil virtual gap. Connectivity only. No process sign-off.',
-      warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,
+      warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,certificate:result.certificate,
       candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
   }
   return {task,sites,connect,verify,plan,report};
 })(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'),
-   typeof module==='undefined'?Probes:require('./probes'));
+   typeof module==='undefined'?Probes:require('./probes'),
+   typeof module==='undefined'?CutGraph:require('./cutgraph'));
 if(typeof module!=='undefined')module.exports=Rescue;
 
 </script>
@@ -1389,13 +1495,14 @@ const Drawing=(()=>{
     $('proof').className='warn';
     $('proof').innerHTML='<div class="status"><div><strong>'+Icon('warn')+'未给出方案</strong><p>'+esc(reason)+'</p><button class="link" id="change">调整条件 '+Icon('right')+'</button></div></div>';
     $('change').onclick=()=>edit('limit');
-    const relax=result&&+committed.limit<2;
-    $('steps').innerHTML='<p style="margin:12px 0">当前限制下未得到可核验的结果。请先确认原板布线与目标，再调整约束。</p>'+
-      (relax?'<button id="relax">最多允许 2 个断点并重算</button>':'');
-    if(relax)$('relax').onclick=()=>{put({...committed,limit:2});calculate()};
+    const required=result?.certificate.minimum;
+    const relax=required!=null&&required>+committed.limit&&required<=4;
+    $('steps').innerHTML='<p style="margin:12px 0">请确认原板布线、目标焊盘及可用端点。未找到方案仅对当前候选集有效。</p>'+
+      (relax?'<button id="relax">最多允许 '+required+' 个断点并重算</button>':'');
+    if(relax)$('relax').onclick=()=>{put({...committed,limit:String(required)});calculate()};
     $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
     $('diagnose').hidden=true;$('whyTab').disabled=true;
-    $('note').textContent=board.warnings.join('。');
+    $('note').innerHTML=certificate()+'<p>'+esc(board.warnings.join('。'))+'</p>';
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
   }
   function diagnose(){
@@ -1405,7 +1512,7 @@ const Drawing=(()=>{
     $('diagActions').hidden=!d.available;
     $('diagCount').textContent=d.available?d.masks+' 种操作组合 · '+d.distinct+' 种通断状态':'未生成';
     $('diagHelp').textContent=d.available?'区分这 '+d.distinct+' 种状态最少需要核对 '+d.checks.length+' 对焊盘。可改动下面的模拟结果，观察哪些漏步能解释它。':d.reason;
-    if(!d.available)return;
+    if(!d.available){delete report.observation;return}
     $('observations').innerHTML=d.checks.map(p=>'<label><span>'+esc(p.a)+' ↔ '+esc(p.b)+'　'+(p.want?'应通':'应断')+'</span><select><option value="?">未知</option><option value="1">通</option><option value="0">断</option></select></label>').join('');
     const values=[...$('observations').querySelectorAll('select')];
     function answer(){
@@ -1423,6 +1530,14 @@ const Drawing=(()=>{
     $('observations').onchange=answer;
     $('autoFill').onclick=()=>set(true);$('clearChecks').onclick=()=>set(false);
     set(true);
+  }
+  function certificate(){
+    const d=result?.certificate;
+    if(!d||d.minimum==null)return '';
+    return '<details class="bound"><summary>'+Icon('spark')+'为什么至少需要 '+d.minimum+' 个断点？'+Icon('down')+'</summary>'+
+      '<p>在当前候选中，下列冲突路径不共用断点。每条都要断开至少一次。</p>'+
+      d.paths.map((p,i)=>'<div><b>'+esc(p.from+' ↔ '+p.to)+'</b><small>'+esc(p.sites.join(' → '))+'</small></div>').join('')+
+      '<p>切断 '+esc(d.oneCut.join('、'))+' 即可隔离两组。实际跨接还需满足同面和禁接限制。</p></details>';
   }
   function show(which,fit=false){
     if(!chosen)return;
@@ -1462,7 +1577,7 @@ const Drawing=(()=>{
     }
     $('steps').innerHTML=chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
     $('note').innerHTML='<div class="stamp">'+Icon(agree?'pass':'warn')+(agree?'矢量与两种栅格结果一致':'矢量和栅格结果不同')+'</div>'+
-      '<p>已检查 '+result.stats.tried+' 组断点组合，找到 '+result.solutions.length+' 组矢量可行解。</p>'+
+      '<p>'+result.stats.sites+' 个候选点 · '+result.stats.tried+' 组几何回放 · '+result.solutions.length+' 组矢量可行解</p>'+certificate()+
       '<p>点击步骤定位，关闭右侧开关模拟遗漏。</p>'+
       (board.warnings.length?'<p>未模拟相邻铺铜与装配空间。</p>':'');
     $('pairTotal').textContent=n;
