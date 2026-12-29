@@ -51,3 +51,17 @@ test('locking only the preferred segment still allows an alternate reconstructio
   assert.equal(r.solutions[0].wires.length,2);
   assert.equal(solve('locked',{noSolder:['U1.14']}).solutions.length,0);
 });
+const raster=require('../src/raster');
+test('independent raster, replay every subset of edits in each winning plan',()=>{
+  for(const [k,opt] of [['branch',{}],['branch',{mode:'swap',from:'J2.2'}],['loop',{}],['locked',{}]]){
+    const {t,solutions}=solve(k,opt);
+    for(const {cuts,wires} of solutions){
+      for(let bits=0;bits<1<<(cuts.length+wires.length);bits++){
+        const c=cuts.filter((_,i)=>bits&(1<<i)),w=wires.filter((_,i)=>bits&(1<<(i+cuts.length)));
+        const expect=R.connect(t,c,w);
+        const pixels=raster.inspect(t,c,w);
+        assert.deepEqual(pixels.pairs,expect.pairs,k+' '+bits);
+      }
+    }
+  }
+});

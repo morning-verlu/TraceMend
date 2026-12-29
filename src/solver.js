@@ -1,4 +1,4 @@
-const Rescue = ((G) => {
+const Rescue = ((G,P) => {
   'use strict';
   const mil=0.0254, gap=6;
   function ensure(ok,why){if(!ok)throw Error(why)}
@@ -100,6 +100,15 @@ const Rescue = ((G) => {
     for(const e of edges)if(g.join(at(e.a),at(e.b)))wires.push(e);
     return state.pairs.every(p=>!p.want||g.root(at(p.a))===g.root(at(p.b)))?wires:null;
   }
+  function verify(t,cuts,wires){
+    const vector=connect(t,cuts,wires);
+    const checks=[1,0.5].map(step=>P.inspect(t,cuts,wires,step));
+    const agree=checks.every(test=>test.pairs.every((p,i)=>{
+      const v=vector.pairs[i];
+      return v&&p.a===v.a&&p.b===v.b&&p.is===v.is;
+    }));
+    return {vector,agree,checks:checks.map(({pairs,...info})=>info)};
+  }
   function plan(board,q){
     const t=task(board,q),options=sites(t), stats={sites:options.length,tried:0};
     ensure(options.length<=42,'候选过多，请缩小网络或锁定不可动线段');
@@ -119,6 +128,12 @@ const Rescue = ((G) => {
     if(!solutions.length&&max>=1)for(const c of options)test([c]);
     if(!solutions.length&&max>=2)for(let i=0;i<options.length;i++)for(let j=0;j<i;j++)test([options[j],options[i]]);
     solutions.sort((a,b)=>a.wires.length-b.wires.length||a.fine-b.fine||a.span-b.span||b.space-a.space);
+    if(solutions.length){
+      const {cuts,wires}=solutions[0];
+      const replay=verify(t,cuts,wires);
+      ensure(replay.agree&&replay.vector.ok,'矢量与双精度栅格推演不一致，拒绝给出首选方案');
+      solutions[0].raster=replay.checks;
+    }
     return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
   }
   function report(result){
@@ -129,6 +144,6 @@ const Rescue = ((G) => {
       warnings:t.board.warnings,request:t.q,nets:t.nets,target:Object.fromEntries(t.target),stats,
       candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
   }
-  return {task,sites,connect,plan,report};
-})(typeof module==='undefined'?Geo:require('./geometry'));
+  return {task,sites,connect,verify,plan,report};
+})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'));
 if(typeof module!=='undefined')module.exports=Rescue;

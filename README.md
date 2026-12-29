@@ -28,3 +28,13 @@ npm test
 ```
 
 `move A B` 仅把 A 改归 B 所属网络，B 是网络锚点。程序可以在同一网络的其他可用焊盘跨接。`swap A B` 互换两脚所属网络。教学样本由代码生成，仅测试解析和推演，不能用来打板。
+
+## 复现真实工程
+
+`node scripts/real-board.js --fetch` 从[嘉立创公开示例](https://github.com/easyeda/easyeda-viewer/tree/7f63cd8ce207f8300eea9dc37fedff44d488d672/samples/RA6E2-eprj3)获取固定版本的索引和 4 张 PCB，核对文件摘要后保存在被 Git 忽略的 local 子目录，并运行回归。之后运行 `node scripts/real-board.js` 可以离线复验。也可传入已经下载的原始工程目录。
+
+```sh
+node cli.js local/RA6E2/pcb/PCB1.epcb2 move R4.2 H2.17 --project=local/RA6E2/RA6E2.eprj3
+```
+
+试验在原始设计上提出假设变更，并不表示原板有误。两张已布线文件各做 4 项验证，另两张未布线文件应拒绝相同请求。矢量接触图与两套栅格分别重算，三者共用源文件解析及轮廓。这些是软件测试，不是实板测量。

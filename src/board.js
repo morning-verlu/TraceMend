@@ -23,6 +23,7 @@ const BoardFile = ((G) => {
     const back=part.layerId===2, angle=part.angle??0;
     const center=G.rotate([p.centerX,back?-p.centerY:p.centerY],angle,[part.x,part.y]);
     const a=angle+(back?-1:1)*(p.padAngle??0), {width:w,height:h,padType:t,radius}=p.defaultPad;
+    check(t!=='POLYGON','不支持异形焊盘 POLYGON · '+meta.id+'，无法核验完整铜形状');
     check(w>0&&h>0,'焊盘尺寸缺失 '+meta.id);
     const l=p.layerId===12?3:back?3-p.layerId:p.layerId;
     check(l===1||l===2||l===3,'焊盘层超出范围');
