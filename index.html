@@ -1,67 +1,129 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>TraceMend · 救板台</title>
 <link rel="stylesheet" href="src/style.css">
-</head><body>
-<header><div class="shell top">
-  <strong><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#113f39"/><path d="M6 24h7l10-12h7M6 12h7m10 12h7" stroke="#aff8c4" stroke-width="3" fill="none"/><g fill="#fff"><circle cx="7" cy="12" r="2.8"/><circle cx="7" cy="24" r="2.8"/><circle cx="29" cy="12" r="2.8"/><circle cx="29" cy="24" r="2.8"/></g></svg>TraceMend <em>救板台</em></strong>
-  <div class="actions"><span class="private">●　离线推演</span><button id="open">打开 PCB</button><button id="save" class="solid">导出报告 ↓</button></div>
-  <input type="file" id="file" hidden accept=".epcb2,.eprj3" multiple>
-</div></header>
-<main class="shell">
-<section class="intro"><div><div id="source"></div><h1 id="headline"></h1><p id="subtitle"></p></div>
-<label>切换任务<select id="scenario"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select></label></section>
-<div class="workspace">
-<section class="viewer">
-  <div class="tools"><div id="modes" role="group" aria-label="推演状态">
-    <button data-mode="after">改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
-  </div><div class="scale"><button id="minus" title="缩小" aria-label="缩小">−</button><button id="zoom" title="复位">100%</button><button id="plus" title="放大" aria-label="放大">＋</button></div></div>
-  <div id="stage"><svg id="pcb" role="img" aria-label="双层板焊盘、铜线和当前改接状态"></svg></div>
-  <div class="legend" id="legend"></div>
-</section>
-<section class="panel" aria-live="polite">
-<div id="proof"></div><div id="steps"></div><div id="note"></div>
-</section>
-</div>
-<section class="panel params">
-  <div class="row"><h2>改接条件</h2><button id="reset">恢复默认</button></div>
-  <form id="setup">
-    <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
-    <label>目标焊盘<select id="from"></select></label>
-    <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
-    <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
-    <button class="solid">重新计算</button>
-    <details><summary>更多限制</summary>
-      <div class="extra"><label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
-      <label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
-      <label>额外净空 (mil)<input id="margin" value="3" type="number" min="0" max="1000" step="0.5"></label></div>
-      <p>多个值用逗号分隔。改接时可在目标网络内另选可用焊盘。跨接按同面焊盘直线距离排序，优先避开窄焊盘。</p>
-    </details>
-  </form>
-</section>
-<section class="panel diagnose" id="diagnose" hidden>
-  <div class="row"><h2>用通断结果反查漏步</h2><small id="diagCount"></small></div>
-  <p id="diagHelp"></p>
-  <div id="observations"></div>
-  <div class="actions" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks">清空记录</button></div>
-  <p id="verdict" aria-live="polite"></p>
-  <small>仅考虑本方案中的步骤遗漏。依据两网内理想铜路计算，未计元件内通路、焊接缺陷或其他故障。</small>
-</section>
-<section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
-<details class="guide"><summary>导入自己的工程 · 适用范围</summary>
-<p>选择嘉立创 EDA 专业版文件夹工程中的一张 pcb/*.epcb2。可按住 Ctrl 或 ⌘ 同时选择配套 .eprj3 做 UUID 核对。只读本地数据，不上传文件。命令行可指定任意两个路径。</p>
-<p>适合已知低速信号。仅模拟所选网络的焊盘、直线、圆弧、通孔及泪滴。断点按直线段取样，跨接曲线只表达端点关系。底层以虚线投影，坐标始终按顶视图给出，切勿对照背面直接操作。未推断实际覆铜、阻焊开窗、元件遮挡、电压兼容性、信号质量和可焊性。此处仅供工程复核。</p></details>
-<footer><span>TraceMend · 本地计算</span><span>仅核对设计连通性，实物改动前请独立复核</span></footer>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8544" d="M8 2h20a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z"/><path d="M8 11h10l4 4h6M8 24h7l5-5h8M13 11v6" fill="none" stroke="#191919" stroke-width="2.7"/><g fill="#191919"><circle cx="13" cy="18" r="2.7"/><circle cx="27" cy="15" r="2.3"/><circle cx="9" cy="24" r="2.3"/></g></svg><strong>TraceMend</strong><span>救板台</span></div>
+  <div class="split"></div>
+  <label class="project"><i data-ico="board"></i><span id="projectName">指示灯改接</span><i data-ico="down"></i>
+    <select id="scenario" aria-label="切换任务"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select>
+  </label>
+  <div class="actions">
+    <button id="help" class="icon" title="使用指南和快捷键" aria-label="使用指南和快捷键"><i data-ico="help"></i></button>
+    <button id="open"><i data-ico="folder"></i>打开 PCB</button>
+    <button id="save" class="primary" aria-label="导出报告"><i data-ico="out"></i><span>导出报告</span></button>
+  </div>
+</header>
+<main>
+  <section class="workspace" aria-label="电路工作区">
+    <div class="bar">
+      <div id="modes" class="seg" role="group" aria-label="推演状态">
+        <button data-mode="after"><i data-ico="spark"></i>改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
+      </div>
+      <div class="tools">
+        <label class="layer" title="仅改变显示，不影响计算"><i data-ico="layers"></i><span id="layerName">全部层</span><i data-ico="down"></i><select id="layer" aria-label="显示图层"><option value="3">全部层</option><option value="1">仅顶层</option><option value="2">仅底层</option></select></label>
+        <button id="expand" aria-label="收起或展开侧栏" title="收起或展开侧栏 F" class="icon"><i data-ico="layout"></i></button>
+      </div>
+    </div>
+    <div id="stage"><svg id="pcb" role="group" aria-label="可拖动的原板铜路图，点选焊盘检查属性"></svg>
+      <div id="tip" hidden></div>
+      <div id="ghost" hidden role="status">松开以导入本地 PCB</div>
+    </div>
+    <div id="pinPopup" class="popover" hidden></div>
+    <div id="trace" class="popover" hidden></div>
+    <div class="canvasFoot">
+      <div id="legend"></div>
+      <div class="scale">
+        <button id="minus" title="缩小" aria-label="缩小"><i data-ico="minus"></i></button><button id="zoom" aria-label="复位比例">100%</button><button id="plus" title="放大" aria-label="放大"><i data-ico="plus"></i></button><span></span><button id="fit" title="适应画布 0" aria-label="适应画布"><i data-ico="fit"></i></button>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <div class="task">
+      <div class="row"><span class="eyebrow" id="source"></span><button id="edit" class="link"><i data-ico="settings"></i>改接条件</button></div>
+      <h1 id="headline"></h1>
+      <div id="pairBar"></div>
+      <p id="subtitle"></p>
+    </div>
+    <div id="proof" aria-live="polite"></div>
+    <div class="tabs" role="tablist" aria-label="分析结果">
+      <button role="tab" id="planTab" aria-controls="planPanel" aria-selected="true">推演步骤</button>
+      <button role="tab" id="checkTab" aria-controls="checkPanel" aria-selected="false">逐对核对<span id="pairTotal"></span></button>
+      <button role="tab" id="whyTab" aria-controls="whyPanel" aria-selected="false">漏步反查</button>
+    </div>
+    <div id="planPanel" role="tabpanel" aria-labelledby="planTab">
+      <div id="steps"></div>
+      <div id="note"></div>
+      <div id="dataLink"></div>
+    </div>
+    <div id="checkPanel" role="tabpanel" aria-labelledby="checkTab" hidden>
+      <p id="method"></p><div id="checks"></div>
+    </div>
+    <div id="whyPanel" role="tabpanel" aria-labelledby="whyTab" hidden>
+      <div id="diagnose">
+        <div class="row"><h2>用通断结果反查漏步</h2></div>
+        <p id="diagCount"></p><p id="diagHelp"></p>
+        <div id="observations"></div>
+        <div class="row" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks" class="link">清空记录</button></div>
+        <p id="verdict" aria-live="polite"></p>
+        <small>反查仅覆盖本方案的步骤遗漏，未计元件内部通路、虚焊或其他故障。</small>
+      </div>
+    </div>
+  </aside>
 </main>
+<footer><div><span class="offline">本地运行</span><span id="boardInfo"></span></div><span id="location">拖动平移 · 滚轮缩放 · 点选焊盘</span><span>仅验证设计连通性</span></footer>
+<dialog id="settings" aria-labelledby="settingsLabel">
+  <div class="row"><h2 id="settingsLabel">改接条件</h2><button class="icon" data-dismiss aria-label="关闭条件设置"><i data-ico="x"></i></button></div>
+  <form id="setup">
+    <div class="grid">
+      <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
+      <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
+      <label>目标焊盘<select id="from"></select></label>
+      <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
+    </div>
+    <label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
+    <div class="grid"><label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
+      <label>额外净空 (mil)<input id="margin" value="3" required type="number" min="0" max="1000" step="0.5"></label></div>
+    <p>用逗号分隔多个限制。跨接端点允许选用同一网络的其他焊盘。带 ⚠ 的网络禁止自动规划。</p>
+    <div class="dialogFoot"><button id="reset" type="button" class="link">恢复默认</button><button type="button" data-dismiss>取消</button><button class="primary">重新计算</button></div>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guideLabel">
+  <div class="row"><h2 id="guideLabel">使用指南</h2><button data-dismiss class="icon" aria-label="关闭指南"><i data-ico="x"></i></button></div>
+  <h3>先试一次漏断</h3><p>选「模拟漏断」，再点「逐对核对」里的错误焊盘对，查看仍然导通的路径。在「漏步反查」里试填通断结果。</p>
+  <h3>查看原板</h3><p>拖动平移，滚轮缩放。点焊盘查看属性并设为改接端点。点步骤定位，点右侧开关模拟遗漏。底层按顶视投影，虚线表示底层走线。</p>
+  <h3>键盘</h3><p>1 至 4 切换回放，0 适应画布，F 收起侧栏，Esc 清除选中，? 查看指南。</p>
+  <h3>适用范围</h3><p>仅用于确认过的低速信号。局部按铜形状复算，未模拟周边覆铜、阻焊、器件遮挡、电气兼容性、施工空间和真实线长。底层不可按屏幕位置直接施工。</p>
+  <h3>工程数据</h3><p>项目在本机只读运算，不上传文件。报告含位号、坐标及网络名。对外分享前请检查敏感信息。</p>
+</dialog>
+<dialog id="importer" aria-labelledby="importLabel">
+  <div class="row"><h2 id="importLabel">打开本地工程</h2><button data-dismiss class="icon" aria-label="关闭导入"><i data-ico="x"></i></button></div>
+  <p>选择嘉立创 EDA 专业版文件夹工程中的一张 PCB。其他文件可分开选择。也可把工程文件直接拖到画布。</p>
+  <div id="files"></div><p id="fileError" role="alert"></p>
+  <div class="dialogFoot"><button data-dismiss>取消</button><button id="importGo" class="primary">只读导入</button></div>
+</dialog>
+<dialog id="exporter" aria-labelledby="exportLabel">
+  <div class="row"><h2 id="exportLabel">导出报告</h2><button data-dismiss class="icon" aria-label="关闭导出"><i data-ico="x"></i></button></div>
+  <p id="exportDetail"></p>
+  <button id="json" class="exportItem"><i data-ico="file"></i><span>计算记录 · JSON<small>保留条件、步骤、通断结果和所选路径</small></span><i data-ico="out"></i></button>
+  <button id="svgOut" class="exportItem"><i data-ico="board"></i><span>当前视图 · SVG<small>保留当前图层、视角和标记</small></span><i data-ico="out"></i></button>
+  <button id="print" class="exportItem"><i data-ico="print"></i><span>复核单 · 打印或另存 PDF<small>包含电路图、启用的步骤及错误焊盘对</small></span><i data-ico="out"></i></button>
+</dialog>
+<section id="sheet"></section>
 <script src="src/geometry.js"></script>
 <script src="src/board.js"></script>
 <script src="src/raster.js"></script>
 <script src="src/probes.js"></script>
 <script src="src/solver.js"></script>
+<script src="src/witness.js"></script>
 <script src="examples/lab.js"></script>
 <!-- optional local example -->
+<script src="src/icons.js"></script>
 <script src="src/draw.js"></script>
 <script src="src/app.js"></script>
 </body></html>

@@ -1,56 +1,104 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id),esc=Drawing.esc;
-  const input=$('file'),scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')];
-  let board,result,report,fileBoard,cuts,wires,chosen,mode;
+  const scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')],tabs=[...document.querySelectorAll('[role=tab]')];
   const official=typeof LocalExample==='undefined'?null:LocalExample;
   if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
+  let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
+  let committed,external=null;
+  const titles={branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
+  function tab(id){
+    for(const b of tabs){
+      const on=b.id===id;
+      b.setAttribute('aria-selected',String(on));$(b.getAttribute('aria-controls')).hidden=!on;
+    }
+  }
+  tabs.forEach((b,i)=>{
+    b.onclick=()=>tab(b.id);
+    b.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      const j=(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      tabs[j].focus();tabs[j].click();
+    };
+  });
+  const settings=$('settings');
+  const ids=['from','to','type','limit','margin','block','keep'];
+  const capture=()=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
+  const put=values=>{for(const id of ids)$(id).value=values[id];updateLabel()};
+  function defaults(){
+    const k=scenario.value;
+    const pins=[...board.pins.values()];
+    const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
+    const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
+    const other=k==='file'?avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin:k==='real'?'H2.17':'J2.3';
+    return {from:first,to:other,type:k==='swap'?'swap':'move',limit:k==='locked'?'1':'2',margin:'3',keep:'',block:''};
+  }
   function load(){
     const k=scenario.value;
     board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k));
-    const demo=k!=='file'&&k!=='real',real=k==='real';
-    const pins=[...board.pins.values()];
-    const avail=pins.filter(p=>!board.excluded.has(p.net));
-    const first=real?'R4.2':demo?(k==='swap'?'J2.2':'R4.2'):avail[0]?.pin||pins[0].pin;
-    const other=real?'H2.17':demo?'J2.3':avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin;
-    const opts=pins.sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true})).map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
-    $('from').innerHTML=$('to').innerHTML=opts;
-    $('from').value=first;$('to').value=other;$('type').value=k==='swap'?'swap':'move';
-    $('block').value=$('keep').value='';$('margin').value='3';$('limit').value=k==='locked'?'1':'2';
-    $('source').textContent=(demo?'教学电路  /  ':real?'官方示例  /  RA6E2  /  ':'本地文件  /  ')+board.name+'   ·   '+board.parts+' 个器件';
-    updateLabel();calculate();
+    const sorted=[...board.pins.values()].sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true}));
+    const opts=sorted.map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
+    $('from').innerHTML=$('to').innerHTML=opts;put(defaults());
+    $('projectName').textContent=k==='file'?board.name:titles[k];
+    sourceTag=k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
+    $('source').textContent=sourceTag+'   /   '+(k==='file'||k==='real'?board.name:'TM–16');
+    $('boardInfo').textContent=board.parts+' 个器件　·　'+board.nets.size+' 个网络　·　'+board.pins.size+' 个联网焊盘';
+    Drawing.all();calculate();
   }
   function updateLabel(){$('toLabel').firstElementChild.textContent=$('type').value==='swap'?'与此焊盘互换':'接入此焊盘所在网络'}
-  $('type').onchange=updateLabel;
+  function edit(which){
+    put(committed);settings.showModal();
+    if(which)$(which).focus();
+  }
+  $('type').onchange=updateLabel;$('edit').onclick=()=>edit();
+  $('setup').onsubmit=e=>{e.preventDefault();settings.close();calculate()};
+  $('reset').onclick=()=>put(defaults());
+  $('pcb').addEventListener('choosepad',e=>{
+    const {pin,end}=e.detail;edit();$(end).value=pin;$(end==='from'?'to':'from').focus();
+  });
   function calculate(){
-    $('save').disabled=false;$('save').textContent='导出报告 ↓';
-    const from=$('from').value,to=$('to').value,swap=$('type').value==='swap',a=board.pins.get(from),b=board.pins.get(to);
-    const req={mode:$('type').value,from,to,keep:list($('keep').value),noSolder:list($('block').value),maxCuts:Number($('limit').value),margin:Number($('margin').value)};
+    committed=capture();
+    const {from,to,type,limit,margin,block,keep}=committed;
+    const a=board.pins.get(from),b=board.pins.get(to),swap=type==='swap';
+    const req={mode:type,from,to,keep:list(keep),noSolder:list(block),maxCuts:Number(limit),margin:Number(margin)};
     const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
-    $('headline').textContent=swap?'互换 '+from+' 和 '+to:led?'把指示灯改接到 '+b.net:'把 '+from+' 改接到 '+b.net;
-    $('subtitle').textContent=(swap?'交换两脚所属的网络':'仅移动 '+from+'，从 '+a.net+' 接到 '+b.net)+'。其余引脚的连接必须保持原样。';
+    $('headline').textContent=swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
+    $('subtitle').textContent=swap?'仅交换这两个焊盘，其余连接保持原样。':'仅移动 '+from+'，保留其余焊盘的连接。';
+    function end(p,which,c){
+      return '<button data-end="'+which+'" style="--tone:'+c+'" title="更换焊盘"><b>'+esc(p.pin)+'</b><small>'+esc(p.net)+'</small>'+Icon('down')+'</button>';
+    }
+    $('pairBar').innerHTML=end(a,'from','var(--a)')+Icon(swap?'swap':'arrow')+end(b,'to','var(--b)');
+    $('pairBar').onclick=e=>{const el=e.target.closest('button');if(el)edit(el.dataset.end)};
+    tab('planTab');$('trace').hidden=true;openPair=null;replay=null;
+    $('dataLink').textContent='';$('pairTotal').textContent='';Drawing.all();
     try{
-      result=Rescue.plan(board,req);
-      report=Rescue.report(result);
+      result=Rescue.plan(board,req);report=Rescue.report(result);
       chosen=result.solutions[0];
       if(chosen){
-        chosen.cuts.forEach((c,i)=>c.step=i+1);
+        chosen.cuts.forEach((op,i)=>op.step=i+1);
+        chosen.wires.forEach((op,i)=>op.step=i+1);
         show('after',true);
-      }
-      else empty(result.reason);
+      }else empty(result.reason);
     }catch(e){
-      result=null;report={status:'REFUSED',reason:e.message,request:req};empty(e.message);
+      result=null;report={status:'REFUSED',reason:e.message,request:req,board:board.name,best:null};empty(e.message);
     }
+    if(scenario.value==='file'&&external)report.crossCheck=external;
+    document.querySelector('aside').scrollTop=0;
   }
-  function empty(msg){
-    chosen=null;$('diagnose').hidden=true;
+  function empty(reason){
+    chosen=null;cuts=[];wires=[];
     for(const b of modes){b.disabled=true;b.classList.remove('active')}
     $('proof').className='warn';
-    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">停止推演</span></div><h1>未给出方案</h1><p>'+esc(msg)+'</p>';
-    $('steps').innerHTML='<p>检查原版布线、目标网络及下方的限制条件。未找到候选不代表无法改接。</p>';
-    $('checks').textContent='无已验证方案。';$('method').textContent='';
-    $('note').innerHTML='<p>'+esc(board.warnings.join('。')||'只读分析，原始文件保持不变。')+'</p>';
+    $('proof').innerHTML='<div class="status"><div><strong>'+Icon('warn')+'未给出方案</strong><p>'+esc(reason)+'</p><button class="link" id="change">调整条件 '+Icon('right')+'</button></div></div>';
+    $('change').onclick=()=>edit('limit');
+    const relax=result&&+committed.limit<2;
+    $('steps').innerHTML='<p style="margin:12px 0">当前限制下未得到可核验的结果。请先确认原板布线与目标，再调整约束。</p>'+
+      (relax?'<button id="relax">最多允许 2 个断点并重算</button>':'');
+    if(relax)$('relax').onclick=()=>{put({...committed,limit:2});calculate()};
+    $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
+    $('diagnose').hidden=true;$('whyTab').disabled=true;
+    $('note').textContent=board.warnings.join('。');
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
   }
   function diagnose(){
@@ -86,58 +134,163 @@
       cuts=which==='before'?[]:which==='cut'?c.slice(1):[...c];
       wires=which==='before'?[]:which==='wire'?w.slice(1):[...w];
     }
-    mode=which;
+    openPair=null;$('trace').hidden=true;
     const {t}=result;
-    const {vector,agree,checks}=Rescue.verify(t,cuts,wires);
+    let verified;
+    try{verified=Rescue.verify(t,cuts,wires)}
+    catch(e){
+      report.replay={mode:which,ok:false,error:e.message};delete report.observation;
+      empty('当前回放无法复核 · '+e.message);return;
+    }
+    const {vector,agree,checks}=verified;
+    replay=vector;
     const fail=vector.pairs.filter(p=>!p.ok),n=vector.pairs.length,ok=!fail.length&&agree;
     const detail=fail[0];
-    const why=!agree?'两种算法结论不同，请人工复核。':ok?'所选网络的全部焊盘对符合改接目标。':detail.a+' 和 '+detail.b+(detail.is?' 意外连通。':' 应通却断开。');
-    for(const b of modes){b.disabled=false;b.classList.toggle('active',which===b.dataset.mode)}
+    const why=!agree?'两种算法有分歧，停止采信。':ok?'全部焊盘对符合目标连接。':detail.a+' 和 '+detail.b+(detail.is?' 意外连通。':' 应通却断开。');
+    for(const b of modes){b.disabled=false;b.classList.toggle('active',which===b.dataset.mode);b.setAttribute('aria-pressed',String(which===b.dataset.mode))}
     $('proof').className=ok?'':'warn';
-    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">'+(ok?'符合目标':!agree?'需人工复核':which==='before'?'尚未改接':fail.length+' 对不符')+'</span></div>'+
-      '<div class="total"><div><b>'+(n-fail.length)+'</b><span> / '+n+'</span></div><small>符合目标的焊盘对</small></div>'+
-      '<div class="meter">'+[...vector.pairs].sort((a,b)=>b.ok-a.ok).map(p=>'<i class="'+(p.ok?'':'fail')+'"></i>').join('')+'</div><p>'+esc(why)+'</p>';
+    const score=n-fail.length;
+    const dial='<div class="dial" aria-label="'+score+' / '+n+' 对符合"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="#353f45" stroke-width="4"/><circle cx="32" cy="32" r="28" fill="none" pathLength="100" stroke="currentColor" stroke-width="4" stroke-dasharray="'+score/n*100+' 100" stroke-linecap="round"/></svg><b>'+score+'</b><small>/ '+n+' 对</small></div>';
+    $('proof').innerHTML='<div class="status">'+dial+'<div><strong>'+Icon(ok?'pass':'warn')+(ok?'连接复核通过':!agree?'需人工复核':which==='before'?'原板 · 尚未改接':fail.length+' 对连接不符')+'</strong><p>'+esc(why)+'</p>'+
+      (detail?'<button class="link" id="inspect">查看'+(detail.is?'误连路径':'断开位置')+Icon('right')+'</button>':'')+'</div></div>';
+    if(detail)$('inspect').onclick=()=>{tab('checkTab');inspect(vector.pairs.indexOf(detail))};
     function item(op,index,wire){
       const on=(wire?wires:cuts).includes(op);
-      const head=wire?op.a+' ↔ '+op.b:op.id+' · '+(op.l===1?'顶层':'底层');
+      const head=wire?op.a+' ↔ '+op.b:op.id;
       const body=wire?'直线跨度 '+op.span.toFixed(2)+' mm'+(op.fine?' · 含窄焊盘':''):'('+op.c.map(x=>x.toFixed(1)).join(', ')+') mil';
-      return '<div class="step"><i class="'+(wire?'w':'')+'">'+(wire?'W':'×')+(index+1)+'</i><span><b>'+esc(head)+'</b><small>'+esc(body)+'</small></span><button data-index="'+index+'" data-wire="'+(+wire)+'" class="'+(on?'':'off')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'">'+(on?'跳过':'恢复')+'</button></div>';
+      const k=(wire?'W':'×')+(index+1);
+      return '<div class="step '+(on?'':'off')+'" data-index="'+index+'" data-wire="'+(+wire)+'"><span class="mark" style="color:var(--'+(wire?'wire':'bad')+')">'+k+'</span>'+
+        '<button class="stepMain" title="定位 '+esc(head)+'"><b>'+(wire?'跨接':'断开')+' &nbsp;<code>'+esc(head)+'</code></b><small>'+(op.l===1?'顶层':'底层')+' · '+esc(body)+'</small></button>'+
+        '<button class="toggle" role="switch" aria-checked="'+on+'" title="'+(on?'跳过此步':'恢复此步')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'"></button></div>';
     }
-    $('steps').innerHTML='<div class="row"><h2>推演步骤</h2><small>'+cuts.length+' 处断开 · '+wires.length+' 处跨接</small></div>'+chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
-    $('note').innerHTML='<p><b>'+result.stats.tried+'</b> 组断点组合 · <b>'+result.solutions.length+'</b> 组矢量可行解</p><p>'+(agree?'矢量与 1 / 0.5 mil 栅格结论一致':'栅格与矢量存在分歧')+'</p>';
-    $('checks').innerHTML=[...vector.pairs].sort((a,b)=>a.ok-b.ok).map(p=>'<div class="pair '+(p.ok?'':'bad')+'"><b>'+esc(p.a)+'</b>↔<b>'+esc(p.b)+'</b><span>'+(p.ok?'✓ ':'✕ ')+(p.want?'应通':'应断')+' · '+(p.is?'已通':'已断')+'</span></div>').join('');
-    $('method').textContent='当前状态 / '+(board.warnings.length?'未计覆铜与装配空间':'设计文件连通性');
+    $('steps').innerHTML=chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
+    $('note').innerHTML='<div class="stamp">'+Icon(agree?'pass':'warn')+(agree?'矢量与两种栅格结果一致':'矢量和栅格结果不同')+'</div>'+
+      '<p>已检查 '+result.stats.tried+' 组断点组合，找到 '+result.solutions.length+' 组矢量可行解。</p>'+
+      '<p>点击步骤定位，关闭右侧开关模拟遗漏。</p>'+
+      (board.warnings.length?'<p>未模拟相邻铺铜与装配空间。</p>':'');
+    $('pairTotal').textContent=n;
+    $('method').textContent='点选任一对，查看导通路径或两侧铜岛。';
+    $('checks').innerHTML=vector.pairs.map((p,i)=>({...p,i})).sort((a,b)=>a.ok-b.ok).map(p=>'<button data-pair="'+p.i+'" class="pair '+(p.ok?'':'bad')+'" aria-pressed="false"><code>'+esc(p.a)+' ↔ '+esc(p.b)+'</code><small>'+(p.ok?'✓ ':'× ')+(p.want?'应通':'应断')+' · '+(p.is?'已通':'已断')+'</small></button>').join('');
     Drawing.draw(board,t,vector,cuts,wires,fit);
-    report.replay={mode,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
-    diagnose();
+    delete report.evidence;
+    report.replay={mode:which,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
+    $('whyTab').disabled=!agree;$('diagnose').hidden=!agree;
+    if(agree)diagnose();else{delete report.observation;tab('planTab')}
   }
+  function inspect(i){
+    const p=replay.pairs[i];
+    if(openPair===i){clearTrace();return}
+    const r=Evidence.inspect(replay,wires,p.a,p.b);
+    report.evidence=r;openPair=i;
+    const path=r.path?.map(x=>x.kind==='JUMPER'?'W'+wires[x.wire].step:x.pin||x.id).join(' → ');
+    const text=r.connected?'导通路径 · '+p.a+' ↔ '+p.b:'铜岛分离 · '+p.a+' / '+p.b;
+    const detail=path||r.sides.map(s=>s.filter(x=>x.pin).map(x=>x.pin).join('、')).join('　　 / 　　');
+    $('trace').hidden=false;
+    $('trace').innerHTML='<div class="row"><strong>'+esc(text)+'</strong><button class="icon" aria-label="取消追踪">'+Icon('x')+'</button></div><p>'+esc(detail)+'</p>';
+    $('trace').querySelector('button').onclick=clearTrace;
+    for(const b of $('checks').children)b.setAttribute('aria-pressed',String(+b.dataset.pair===i));
+    Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,true,r);
+    if(matchMedia('(max-width:850px)').matches)$('stage').scrollIntoView({block:'center'});
+  }
+  function clearTrace(){
+    if(openPair==null)return;
+    openPair=null;delete report.evidence;$('trace').hidden=true;
+    for(const b of $('checks').children)b.setAttribute('aria-pressed','false');
+    Drawing.draw(board,result.t,replay,cuts,wires,false);
+  }
+  $('pcb').addEventListener('clearpath',clearTrace);
+  $('checks').onclick=e=>{const b=e.target.closest('button');if(b)inspect(+b.dataset.pair)};
   $('steps').onclick=e=>{
-    const b=e.target.closest('button');if(!b||!chosen)return;
-    const isW=+b.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+b.dataset.index];
+    const el=e.target.closest('button'),row=el?.closest('.step');if(!row||!chosen)return;
+    const isW=+row.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+row.dataset.index];
+    if(el.classList.contains('stepMain')){
+      clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
+      const pos=isW?Geo.mix(board.pins.get(op.a).center,board.pins.get(op.b).center,.5):op.c;
+      Drawing.focus(pos,isW?1.4:2.65);return;
+    }
     const j=arr.indexOf(op);if(j===-1)arr.push(op);else arr.splice(j,1);
     cuts.sort((a,b)=>chosen.cuts.indexOf(a)-chosen.cuts.indexOf(b));
     wires.sort((a,b)=>chosen.wires.indexOf(a)-chosen.wires.indexOf(b));
     show('custom');
   };
   modes.forEach(b=>b.onclick=()=>show(b.dataset.mode));
-  scenario.onchange=load;$('reset').onclick=load;
-  $('setup').oninput=()=>{$('save').disabled=true;$('save').textContent='请先重新计算'};
-  $('setup').onsubmit=e=>{e.preventDefault();calculate()};
-  $('open').onclick=()=>input.click();
-  input.onchange=async()=>{
-    try{
-      const fs=[...input.files],boards=fs.filter(f=>/\.epcb2$/i.test(f.name)),ix=fs.filter(f=>/\.eprj3$/i.test(f.name));
-      if(boards.length!==1||ix.length>1)throw Error('请选择一张 pcb/*.epcb2，可附带一份 .eprj3 索引。');
-      fileBoard=BoardFile.parse(await boards[0].text(),ix.length?await ix[0].text():null);
-      if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
-      scenario.value='file';load();
-    }catch(e){alert('未导入文件。'+e.message+'。保留上一个案例。')}
-    input.value='';
+  scenario.onchange=load;
+  $('help').onclick=()=>$('guide').showModal();
+  document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+  const kinds=[['.epcb2','PCB 源文件 · 必选'],['.eprj3','工程索引 · 可选']];
+  $('files').innerHTML=kinds.map(([ext,label],i)=>'<label>'+label+' '+ext+'<input type="file" id="pick'+i+'" accept="'+ext+'"></label>').join('');
+  const importer=$('importer');
+  $('open').onclick=()=>{
+    $('fileError').textContent='';
+    kinds.forEach((_,i)=>$('pick'+i).value='');
+    importer.showModal();
+  };
+  async function read(files){
+    const given=files.filter(Boolean),byExt=new Map();
+    for(const f of given){
+      if(f.size>48000000)throw Error('单文件上限为 48 MB');
+      const ext=kinds.find(([ext])=>f.name.toLowerCase().endsWith(ext))?.[0];
+      if(!ext||byExt.has(ext))throw Error('文件类型不支持，或选择了重复类型。');
+      byExt.set(ext,await f.text());
+    }
+    if(!byExt.has('.epcb2'))throw Error('请先提供一张 pcb/*.epcb2。');
+    const b=BoardFile.parse(byExt.get('.epcb2'),byExt.get('.eprj3'));
+    const audit=null;
+    fileBoard=b;external=audit;
+    if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
+    scenario.value='file';importer.close();load();edit('from');
+  }
+  async function attempt(files){
+    $('importGo').disabled=true;
+    try{await read(files)}
+    catch(e){
+      $('fileError').textContent='导入停止 · '+e.message;
+      if(!importer.open)importer.showModal();
+    }finally{$('importGo').disabled=false}
+  }
+  $('importGo').onclick=()=>attempt(kinds.map((_,i)=>$('pick'+i).files[0]));
+  document.addEventListener('dragover',e=>{e.preventDefault();$('ghost').hidden=false});
+  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('ghost').hidden=true});
+  document.addEventListener('drop',e=>{e.preventDefault();$('ghost').hidden=true;if(!document.querySelector('dialog[open]'))attempt([...e.dataTransfer.files])});
+  const download=(data,type,ext)=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));
+    a.download='TraceMend-'+String(board.name).replace(/[^a-zA-Z0-9_.一-龥-]/g,'_')+'.'+ext;
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('exporter').close();
   };
   $('save').onclick=()=>{
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-    a.download='TraceMend-'+(report.board||'check')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    $('exportDetail').textContent=sourceTag+' · '+board.name+' · '+(report.replay?.ok?'符合目标':report.replay?'当前状态需复核':'尚无方案');
+    $('exporter').showModal();
   };
+  $('json').onclick=()=>download(JSON.stringify(report,null,2),'application/json','json');
+  $('svgOut').onclick=()=>download(Drawing.snapshot(),'image/svg+xml','svg');
+  function sheet(){
+    const r=report.replay,rows=r?.pairs||[];
+    const items=cuts.map(c=>'断开 '+c.id+' · '+(c.l===1?'顶':'底')+'层 ('+c.c.map(x=>x.toFixed(2)).join(', ')+') mil').concat(
+      wires.map(w=>'跨接 '+w.a+' ↔ '+w.b+' · 直线跨度 '+w.span.toFixed(2)+' mm'+(w.fine?' · 含窄焊盘':'')));
+    const title=report.status!=='MODEL_MATCH'?'未给出方案':r?.ok?'连接符合目标':'当前状态需复核';
+    const description=r?.error||report.reason||('符合目标 '+rows.filter(p=>p.ok).length+' / '+rows.length+' 对'+(r?.agree?' · 通过三组计算复核':' · 算法结论有分歧'));
+    const head='TraceMend　改接复核单 · '+title;
+    $('sheet').innerHTML='<h1>'+esc(head)+'</h1><p>'+esc(sourceTag+' · '+board.name+'　'+$('headline').textContent+'　'+$('layerName').textContent)+'</p>'+
+      '<p>'+esc(description)+'</p>'+Drawing.snapshot()+'<h2>当前启用的步骤</h2>'+
+      (items.length?items.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p>未启用改接步骤。</p>')+
+      (rows.length?'<h2>焊盘关系</h2><table><tr><th>焊盘 A</th><th>焊盘 B</th><th>目标</th><th>推演</th><th>结论</th></tr>'+
+        [...rows].sort((a,b)=>a.ok-b.ok).map(p=>'<tr><td>'+esc(p.a)+'</td><td>'+esc(p.b)+'</td><td>'+(p.want?'通':'断')+'</td><td>'+(p.is?'通':'断')+'</td><td>'+(p.ok?'符合':'不符')+'</td></tr>').join('')+'</table>':'')+
+      '<h2>适用边界</h2><p>顶视投影，仅计算所选网络的理想铜路。未验证相邻覆铜、阻焊、装配、电气与工艺条件。不可按图直接操作。</p>';
+  }
+  $('print').onclick=()=>{$('exporter').close();sheet();window.print()};
+  window.addEventListener('beforeprint',sheet);
+  document.addEventListener('keydown',e=>{
+    if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+    if(['1','2','3','4'].includes(e.key))modes[+e.key-1].click();
+    if(e.key==='0')Drawing.reset();
+    if(e.key.toLowerCase()==='f')$('expand').click();
+    if(e.key==='?')$('help').click();
+    if(e.key==='Escape'){
+      if(!$('pinPopup').hidden)Drawing.closePin();
+      else if(openPair!=null)clearTrace();
+      else document.body.classList.remove('focus');
+    }
+  });
   if(official)scenario.value='real';
   load();
 })();

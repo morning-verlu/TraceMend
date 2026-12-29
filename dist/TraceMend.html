@@ -1,107 +1,315 @@
 <!doctype html>
-<html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>TraceMend · 救板台</title>
 <style>*{box-sizing:border-box}
-:root{font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#172d2d;background:#f4f6f4;--green:#0d6953;--line:#dce3df;--sub:#5a6f6b;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
-body,h1,h2,p{margin:0}header{background:#fff;border-bottom:1px solid var(--line)}
-.shell{max-width:1480px;margin:auto;padding:0 4vw}
-.top,.actions,strong,.row,.intro,.tools,.legend,footer,.step,.total,.stat,.scale,#modes{display:flex;align-items:center;justify-content:space-between}
-.top{height:70px}strong{font-size:22px;letter-spacing:-.8px;gap:10px}em{font-weight:600;font-style:normal;font-size:15px;letter-spacing:1px;border-left:1px solid var(--line);padding-left:14px;margin-left:4px}
-.private{font-size:12px;color:var(--green);margin-right:10px}.actions{gap:9px}
-button,select,input{border:1px solid #d6dfdc;border-radius:8px;font:inherit;background:#fff;color:#243936;min-height:37px;padding:0 14px}
-button,select,summary{cursor:pointer}button{font-weight:550;white-space:nowrap}button:disabled{opacity:.44;cursor:default}
-button:hover:not(:disabled),select:hover{border-color:var(--green);background:#edf6f2}.solid,.solid:hover:not(:disabled){background:var(--green);color:white;border-color:var(--green)}.solid:hover:not(:disabled){background:#075641}
-.intro{margin:28px 0 23px;align-items:flex-end;gap:14px}h1{letter-spacing:-1.2px;font-size:clamp(25px,2.3vw,35px);line-height:1.35;margin:6px 0}#source{font:600 12px var(--mono);color:var(--green);letter-spacing:.6px}
-p,small{color:var(--sub)}#subtitle{font-size:14px}
-label{display:grid;font-size:12px;font-weight:550;color:var(--sub);gap:6px;min-width:0}
-select,input{min-height:40px;font-size:14px;font-weight:500;width:100%;padding:0 10px;min-width:0}#scenario{min-width:191px}
-.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,26vw,388px);gap:16px;align-items:stretch}
-.viewer{background:#102626;color:#e9f7ef;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
-.tools,.legend{padding:14px 18px;flex-wrap:wrap;gap:8px}.tools{border-bottom:1px solid #ffffff17}
-#modes,.scale{gap:3px}.tools button{background:none;color:#bdceca;border:1px solid transparent;font-size:13px;padding:0 10px;min-height:32px;border-radius:6px}
-.tools button.active{color:#fff;background:#355451;border-color:#52736d}.tools button:hover:not(:disabled){background:#254541;border-color:#62837c}.scale button{padding:0 5px;font:14px var(--mono)}#zoom{font-size:12px}
-#stage{min-height:clamp(340px,29vw,480px);flex:1;position:relative;background:radial-gradient(ellipse at center,#1d4a40a3,transparent 80%),radial-gradient(#b1c5bf29 .85px,transparent 1px) center / 17px 17px;touch-action:none}
-#pcb{position:absolute;inset:0;width:100%;height:100%;user-select:none;cursor:grab}#pcb:active{cursor:grabbing}
-.legend{font-size:12px;color:#d3e6df;justify-content:flex-start;gap:16px;border-top:1px solid #ffffff17}.legend span{display:flex;align-items:center;gap:6px}.legend span:last-child{margin-left:auto}.legend i{height:4px;width:16px;border-radius:2px}
-.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:20px 22px;min-width:0}
-h2{font-size:16px;letter-spacing:-.2px}.pill{background:#e2f6eb;color:#0e704b;font-size:12px;font-weight:600;padding:4px 10px;border-radius:14px}.warn .pill{background:#ffebe5;color:#b54025}
-.total{margin:13px 0;align-items:baseline}.total b{font:600 36px var(--mono);letter-spacing:-2px}.total span{font:18px var(--mono);color:#7c8e89}.total small{font-size:12px}
-.meter{display:flex;gap:4px;margin:4px 0 13px}.meter i{height:6px;background:#19a67d;flex:1;border-radius:3px}.meter .fail{background:#eb6449}
-#proof p,#note p,.step small{font-size:12px;line-height:1.6}#proof.warn p{color:#a83b21}
-#steps{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
-.step{gap:10px;padding-top:11px;justify-content:start}.step span{min-width:0;overflow-wrap:anywhere}.step b{font:600 13px var(--mono)}.step small{display:block}
-.step button{padding:0 10px;margin-left:auto;min-height:28px;font-size:12px}.step button.off{border:1px dashed #c96b54;color:#b54025}
-.step i{display:grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:#feeee9;font:600 15px var(--mono);font-style:normal;color:#bc4933}.step i.w{background:#efe9fc;color:#784cc7}
-#note{margin-top:17px;padding:11px 12px;background:#f4f7f6;border-radius:8px}#note b{font:600 12px var(--mono)}
-.params,.evidence{margin-top:16px}.row #reset{min-height:20px;font-size:12px;font-weight:500;color:var(--green);border:0;padding:0}
-form{display:grid;grid-template-columns:1fr 1.4fr 1.4fr 1fr auto;gap:12px;margin-top:13px;align-items:end}
-form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-size:13px}.extra{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:12px 0}details p{font-size:13px;max-width:84ch;margin:10px 0}
-#checks{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;margin-top:14px}.pair{display:grid;grid-template-columns:1fr 16px 1fr 2fr;align-items:center;gap:8px;font:13px var(--mono);padding:10px 0;border-top:1px solid #e8eeeb;overflow-wrap:anywhere}
-.pair span{font:12px -apple-system,sans-serif;text-align:right;color:#0d7356}.bad span{color:#bd4024;font-weight:600}.bad{background:#fff5f0}.guide{margin:19px 3px}footer{padding:10px 0 26px;color:#657672;font-size:12px}
-@media(max-width:1000px){.shell{padding:0 20px}.workspace{grid-template-columns:1fr}.intro{margin:20px 0}.panel{padding:17px}.viewer #stage{min-height:clamp(250px,48vw,490px)}}
-@media(max-width:680px){.shell{padding:0 13px}.private,em{display:none}.top{height:60px}strong{font-size:18px;gap:6px}strong svg{width:28px}.actions button{padding:0 9px;font-size:12px}.intro{display:block}.intro label{margin-top:16px;display:flex;align-items:center}#scenario{width:auto;flex:1}.tools{padding:9px}.tools button{padding:0 6px;font-size:12px}.legend{gap:10px;padding:12px}.legend span:last-child{margin:0}.scale{margin-left:auto}form,.extra{grid-template-columns:repeat(2,minmax(0,1fr))}form button{grid-column:1/-1}#checks{grid-template-columns:1fr}.row{gap:10px}.row small{max-width:60%;text-align:right}footer{display:block}footer span{display:block}}
-
-[hidden]{display:none!important}
-.diagnose{margin-top:16px}.diagnose p{font-size:13px;margin:10px 0}
-#observations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
-#observations label{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:9px;background:#f4f7f6;padding:10px 13px;font:13px var(--mono);overflow-wrap:anywhere;color:#172d2d}
-#observations select{max-width:80px;min-height:32px;flex-shrink:0}
-#diagActions{justify-content:flex-start;margin:12px 0 0}#diagActions button{font-size:12px;min-height:30px;padding:0 10px}
-#verdict:not(:empty){color:var(--green);font-weight:550;background:#edf7f3;border-left:3px solid #128469;padding:9px 13px;overflow-wrap:anywhere}
+:root{--base:#101317;--sheet:#191d23;--elev:#232831;--line:#30353e;--weak:#9ba4b1;--light:#e9ecf1;--brand:#ff9254;--a:#ffbf59;--b:#49e4db;--wire:#c0a2ff;--bad:#ff8072;--ok:#62ddb1;--mono:"SFMono-Regular","Menlo","Consolas",monospace;background:var(--base);color:var(--light);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+body,h1,h2,h3,p{margin:0}
+body{height:100dvh;display:grid;grid-template-rows:64px minmax(0,1fr) 33px;overflow:hidden}
+[hidden],#sheet{display:none!important}
+button,input,select{color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--elev);font:inherit;min-width:0}
+button,.project,.layer{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;line-height:1.25;font-weight:550;min-height:35px;padding:0 13px;cursor:pointer;transition:background-color .16s,border-color .16s,color .16s;white-space:nowrap}
+button:hover:not(:disabled){background-color:#373d47;border-color:#4b535f;color:white}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.46;cursor:default}
+button.primary{background:var(--brand);color:#22160f;border-color:#ffab7b;font-weight:650;box-shadow:inset 0 -1px #df7335}
+button.primary:hover:not(:disabled){color:#1c130f;background:#ffa570;border-color:#ffbc95}
+button.icon,button.link{border:none;background:none;color:var(--weak);padding:0;min-height:32px}
+button.icon{width:33px}
+button.link{font-size:12px;gap:5px;min-height:26px}
+button.link:hover:not(:disabled){color:var(--brand);background:none}
+:focus-visible,.project:focus-within,.layer:focus-within{outline:2px solid var(--brand);outline-offset:3px}
+button svg,.project svg,.layer svg,.stamp svg,.error svg,.status svg,#note svg,.result svg,#trace svg,.tabs svg{width:17px;height:17px;flex:none}
+header,.brand,.actions,.row,.canvasFoot,.bar,.tools,.seg,footer,footer>div,.scale,.dialogFoot,.pinActions,.status,.step,.pair,.hint{display:flex;align-items:center}
+.row,.canvasFoot,.bar,footer,.pair{justify-content:space-between;gap:8px}
+header{border-bottom:1px solid var(--line);padding:0 22px;background:#181b20;gap:20px}
+.brand{gap:10px;flex:none}.brand strong{font-size:21px;letter-spacing:-.8px;font-weight:670}.brand span{color:#c3c8cf;font-size:14px;letter-spacing:.6px;text-wrap:nowrap}.split{width:1px;height:20px;background:#373c44}
+.project,.layer{position:relative;min-width:0;padding:0 6px;border-radius:7px;font-weight:500}
+.project:hover,.layer:hover{background:#ffffff0b}.project span{overflow:hidden;text-overflow:ellipsis}
+.project svg,.layer svg{color:var(--weak)}.project svg:last-of-type,.layer svg:last-of-type{width:14px}
+.project select,.layer select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+option{background:#21242b;color:var(--light)}.actions{margin-left:auto;gap:10px}.actions .icon{margin-right:5px}.actions .icon svg{width:20px;height:20px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(342px,27vw,396px);min-height:0}
+.workspace{position:relative;min-width:0;min-height:0;isolation:isolate;display:grid;grid-template-rows:auto 1fr auto;background-color:#101317;background-image:radial-gradient(circle at 50% 43%,#22302e40,transparent 67%),radial-gradient(#ffffff18 .8px,transparent 1px);background-size:auto,21px 21px}
+.bar{padding:20px 22px 6px;z-index:2;flex-wrap:wrap;pointer-events:none}
+.bar>*{pointer-events:auto}
+.seg,.tools,.scale{background:#1b2026ef;border:1px solid #333a43;border-radius:10px;padding:4px;box-shadow:0 4px 15px #0002}
+.seg{gap:2px}.seg button,.tools button,.scale button{font-size:12px;min-height:31px;padding:0 12px;color:#aeb6c0;background:transparent;border:1px solid transparent;border-radius:6px}
+.seg button.active,.seg button.active:hover{background:#3a4049;color:#fff;border-color:#4a505b;box-shadow:0 1px 3px #0003}
+.seg button.active:first-child svg{color:var(--brand)}
+.tools,.scale{gap:3px}.tools .icon,.scale button{min-width:29px;padding:0 5px}
+.tools .icon{border-left:1px solid #383e47;border-radius:0;margin-left:2px;padding-left:8px}
+.layer{font-size:12px;min-height:30px;color:#c9ced6}
+#stage{min-height:0;position:relative;overflow:hidden}
+#pcb{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#pcb:active{cursor:grabbing}#pcb [data-pin]{cursor:crosshair}#pcb [data-pin]:hover,#pcb [data-pin]:focus-visible{filter:brightness(1.45);outline:none}
+.canvasFoot{padding:7px 22px 20px;flex-wrap:wrap}
+#legend{display:flex;gap:17px;align-items:center;flex-wrap:wrap;font:12px var(--mono);color:#ced4dc}
+#legend span{display:inline-flex;gap:7px;align-items:center;overflow-wrap:anywhere;max-width:155px}
+#legend i{display:inline-block;width:16px;height:3px;border-radius:2px;flex:none}
+#legend svg{width:19px;height:19px}.scale{margin-left:auto}.scale span{height:16px;width:1px;background:#3b414a;margin:0 3px}
+#zoom{font:12px var(--mono);color:#eee;min-width:44px}
+aside{background:var(--sheet);border-left:1px solid var(--line);min-width:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#454951 transparent}
+body.focus main{grid-template-columns:1fr}body.focus aside{display:none}
+.task{padding:21px 22px 17px}.eyebrow{font:11px var(--mono);color:var(--weak);letter-spacing:.45px;overflow-wrap:anywhere}
+h1{font-size:22px;line-height:1.35;font-weight:620;letter-spacing:-.65px;margin:10px 0 13px;overflow-wrap:anywhere}
+h2{font-size:15px}h3{font-size:14px;margin:19px 0 5px}
+p,small{color:var(--weak);font-size:12px;line-height:1.65;overflow-wrap:anywhere}
+#pairBar{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:7px;align-items:center}
+#pairBar>svg{color:var(--weak);width:20px;height:20px}
+#pairBar button{display:grid;justify-items:start;justify-content:stretch;gap:4px;text-align:left;padding:10px 13px;position:relative;background:#20252b;border-color:#353b44}
+#pairBar button:hover{border-color:var(--tone)}#pairBar button svg{position:absolute;right:10px;top:10px;color:#808994;width:14px}
+#pairBar b,#pairBar small{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 14px var(--mono);padding-right:12px}
+#pairBar small{font-size:11px;color:var(--tone);font-weight:500}
+#pairBar small:before,.offline:before{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:7px;background:currentColor;vertical-align:1px}
+#subtitle{margin-top:10px}
+#proof{margin:0 22px 18px;--tone:var(--ok)}
+#proof.warn{--tone:var(--bad)}
+.status{gap:15px;background:linear-gradient(105deg,color-mix(in srgb,var(--tone) 7%,#1c2127),#1e2329);border:1px solid color-mix(in srgb,var(--tone) 18%,#282d34);padding:15px;border-radius:12px}
+.status strong{display:flex;align-items:center;color:var(--tone);gap:6px;font-size:15px;letter-spacing:.15px;font-weight:600}
+.status p{margin-top:4px;color:#bdc4cb;font-size:12px}
+.dial{height:64px;width:64px;display:grid;place-content:center;justify-items:center;position:relative;flex:none}
+.dial svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);color:var(--tone)}
+.dial b{font:600 21px/1.2 var(--mono);letter-spacing:-.8px}
+.dial small{font-size:10px;line-height:1.3}.status .link{color:var(--tone);margin-top:4px;min-height:20px}.status .link svg{width:13px}
+.tabs{display:flex;padding:0 22px;gap:21px;border-bottom:1px solid var(--line)}
+.tabs button{position:relative;padding:0;min-height:41px;color:var(--weak);border:0;background:none!important;border-radius:0;gap:5px;font-size:13px}
+.tabs button[aria-selected=true]{color:var(--light);font-weight:600}
+.tabs button[aria-selected=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;border-radius:2px 2px 0 0;background:var(--brand)}
+#pairTotal:not(:empty){font:11px var(--mono);color:#c6ccd5;background:#31363e;border-radius:5px;padding:2px 4px}
+[role=tabpanel]{padding:4px 22px 20px}
+.step{gap:11px;border-bottom:1px solid #2d333b;padding:16px 0}
+.step .mark{background:color-mix(in srgb,currentColor 11%,transparent);font:600 12px var(--mono);border-radius:8px;height:34px;min-width:34px;display:grid;place-items:center}
+.step .stepMain{padding:0;border:none;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;flex:1;min-width:0;background:none}
+.step .stepMain:hover b{color:var(--brand)}.step b{font-size:13px;font-weight:550;line-height:1.4}.step b code{font:13px var(--mono)}.step small{display:block;font-size:11px;font-weight:400;margin-top:3px}
+.step.off .stepMain,.step.off .mark{opacity:.52}.step.off b{text-decoration:line-through}
+.toggle{margin-left:auto;min-width:34px;padding:0;min-height:30px;background:transparent!important;border:0}
+.toggle:before{content:"";display:block;width:31px;height:18px;border-radius:12px;background:#505965}
+.toggle:after{content:"";width:12px;height:12px;position:absolute;margin-right:13px;background:#ddd;border-radius:50%;transition:margin .16s}
+.toggle[aria-checked=true]:before{background:var(--brand)}.toggle[aria-checked=true]:after{margin-right:-13px;background:#221610}
+#note{margin-top:16px}#note p{margin-bottom:6px}
+#note .stamp,.hint{display:flex;align-items:center;gap:6px;font-size:12px;color:#b9c3ce;margin-bottom:8px}
+.stamp svg{color:var(--ok);width:15px;height:15px}
+#dataLink:empty{display:none}#dataLink{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+#method,#diagCount,#diagHelp{margin:10px 0}.pair{width:100%;border:none;border-radius:0;border-bottom:1px solid var(--line);background:none;padding:11px 3px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.pair code{font:12px/1.5 var(--mono);flex:1;min-width:0}.pair small{font-size:11px;color:var(--ok);text-align:right;flex:none}
+.pair.bad small,.error,#fileError,.bad{color:var(--bad)}.pair[aria-pressed=true]{background:#353840}
+#diagnose{padding-top:14px}#diagCount{color:var(--brand)}
+#observations label{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font:12px/1.4 var(--mono)}
+#observations select{max-width:76px;min-height:33px}
+#diagActions button{min-height:30px;font-size:12px}
+#verdict:not(:empty){background:#232931;color:var(--light);border-radius:8px;padding:12px;margin:14px 0}
+footer{background:#16191e;border-top:1px solid var(--line);padding:0 21px;font-size:11px;color:#969fac;gap:12px}
+footer>div{min-width:0;gap:16px}.offline{color:var(--ok);white-space:nowrap}.offline:before{width:6px;height:6px}
+#boardInfo{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#location{margin-left:auto;font:11px var(--mono);white-space:nowrap}
+footer>span:last-child{border-left:1px solid #343941;padding-left:14px;white-space:nowrap}
+dialog,.popover,#tip{background:#1d2229;border:1px solid #3b414b;box-shadow:0 20px 65px #0008,0 4px 12px #0004;color:var(--light)}
+dialog{width:min(500px,94vw);max-height:92dvh;padding:21px 24px 24px;border-radius:16px}
+dialog::backdrop{background:#03070db8;backdrop-filter:blur(5px)}
+dialog h2{font-size:18px}dialog p{font-size:13px;margin:10px 0}
+.dialogFoot{gap:10px;justify-content:flex-end;margin:22px 0 0}
+.dialogFoot .link{margin-right:auto}
+form{display:grid;gap:15px;padding-top:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:7px;color:#c4ccd6;font-size:12px;min-width:0}
+input,select{padding:0 10px;border:1px solid #3a414d;min-height:39px;width:100%;font:13px var(--mono);background:#161b21}
+select{cursor:pointer}
+form p,.dialogFoot{margin-top:3px}
+#files label{margin:13px 0}
+input[type=file]{font:12px/1.4 var(--mono);padding:6px}
+input::file-selector-button{cursor:pointer;background:#353c47;color:#eee;border:none;border-radius:5px;padding:6px 10px;margin-right:10px}
+.exportItem{display:flex;justify-content:flex-start;width:100%;margin-top:12px;padding:13px;gap:12px;text-align:left;white-space:normal}
+.exportItem small{display:block;font-weight:400;margin-top:4px}.exportItem svg:first-child{color:var(--brand)}.exportItem svg:last-child{margin-left:auto;color:var(--weak)}
+.popover{position:absolute;left:22px;bottom:6px;border-radius:11px;padding:12px 14px;z-index:3;max-width:calc(100% - 44px);max-height:68%;overflow:auto;overflow-wrap:anywhere}
+#tip{position:absolute;pointer-events:none;border-radius:6px;padding:6px 10px;z-index:4;max-width:min(90%,330px);overflow-wrap:anywhere;font:12px/1.5 var(--mono)}
+#trace{font-size:12px;width:max-content;max-width:min(520px,calc(100% - 44px))}
+#trace p{max-height:80px;overflow:auto;font:11px/1.6 var(--mono);margin:5px 0}
+.popover .icon{min-height:24px;width:24px}.popover strong{font:600 13px var(--mono)}
+.pinActions{gap:8px;margin-top:10px}.pinActions button{font-size:12px;min-height:29px}
+#ghost{position:absolute;inset:16px;pointer-events:none;border-radius:14px;border:2px dashed var(--brand);background:#15191ceb;display:grid;place-items:center;font-size:18px}
+.error{font-size:13px;line-height:1.7;margin:12px 0}
+@media(min-width:1650px){.task{padding-top:27px}.step{padding:20px 0}.status{padding:19px}#proof{margin-bottom:22px}}
+@media(max-width:1100px){
+  main{grid-template-columns:minmax(0,1fr) 325px}header{padding:0 15px;gap:12px}
+  .bar{padding:14px 14px 5px}.seg button{padding:0 10px}.tools .icon{margin:0}.scale{gap:0}
+  .canvasFoot{padding:6px 15px 14px}#legend{gap:11px;font-size:11px}
+  .task{padding:16px}.tabs{gap:17px;padding:0 16px}#proof{margin:0 16px 14px}
+  [role=tabpanel]{padding:4px 16px 18px}.status{gap:12px;padding:12px}
+}
+@media(max-height:745px) and (min-width:851px){
+  body{grid-template-rows:56px minmax(0,1fr) 29px}
+  .task{padding-top:12px;padding-bottom:12px}h1{margin:5px 0 10px;font-size:20px}
+  #pairBar button{padding:7px 10px}#subtitle{margin-top:6px}.status{padding:10px 13px}.dial{width:53px;height:53px}.dial b{font-size:18px}
+  #proof{margin-bottom:9px}.step{padding:12px 0}#note{margin-top:11px}
+}
+@media(max-width:940px){.seg button{padding:0 8px}.tools .icon{display:none}.brand span{display:none}#legend{gap:8px}.bar{gap:5px}}
+@media(max-width:850px){
+  body{height:auto;min-height:100dvh;grid-template-rows:auto auto auto;overflow:auto}
+  header{min-height:58px;flex-wrap:wrap;gap:8px}
+  main{display:block}.workspace{height:clamp(352px,66vw,540px);border-bottom:1px solid var(--line)}
+  aside{border:0;overflow:visible}
+  .task{padding:16px 20px 12px}.task h1{font-size:20px;margin:4px 0 12px}
+  #pairBar button{padding:8px 13px}#proof{margin:0 20px 10px}.status{padding:12px 15px}
+  .dial{height:54px;width:54px}.dial b{font-size:18px}
+  .tabs{padding:0 20px;gap:25px}[role=tabpanel]{padding:4px 20px 22px}
+  footer{padding:10px 14px}#location{display:none}.tools .icon{display:inline-flex}
+  body.focus .workspace{height:calc(100dvh - 98px)}
+}
+@media(max-width:650px){
+  header{padding:9px 12px 7px;gap:5px 7px}.brand{gap:6px}.brand svg{width:28px}.brand strong{font-size:18px}
+  .actions{gap:6px}.actions button{font-size:12px;padding:0 9px;min-height:33px;gap:5px}
+  .actions .icon{padding:0 4px;width:26px;margin:0}.actions #save span,.split{display:none}
+  .project{order:3;width:100%;justify-content:flex-start;font-size:13px;min-height:29px;padding:0 2px}
+  .bar{padding:6px 10px}.seg,.tools,.scale{padding:3px;border-radius:8px}
+  .seg button{font-size:11px;padding:0 7px;min-height:30px}.seg button svg{display:none}
+  .tools .icon{display:none}.layer{font-size:11px;gap:4px;padding:0 4px}.layer svg:first-child{display:none}
+  .canvasFoot{padding:4px 10px 10px;gap:6px}.scale button{min-width:24px;font-size:10px;min-height:28px;padding:0 3px}.scale button svg{width:14px}
+  #legend{gap:8px;font-size:10px}#legend span{gap:4px;max-width:72px}#legend svg{width:14px}#legend i{width:9px}#zoom{min-width:34px;font-size:11px}
+  #stage{touch-action:pan-y}#pcb{touch-action:pan-y}.workspace{height:clamp(302px,78vw,480px)}
+  .popover{left:10px;max-width:calc(100% - 20px);padding:10px}
+  .task{padding:12px 15px}.task h1{font-size:18px}.tabs{gap:18px;padding:0 15px}#proof{margin:0 15px 10px}
+  [role=tabpanel]{padding:4px 15px 17px}
+  #pairBar button{padding:9px}footer>span:last-child{display:none}
+  dialog{padding:16px}input,select{font-size:16px}
+  body.focus .workspace{height:calc(100dvh - 130px)}body.focus .tools .icon{display:inline-flex}
+}
+@media(max-width:370px){.seg button{padding:0 4px}.scale span,#fit{display:none}.tabs{gap:13px}.actions .icon{display:none}.canvasFoot{padding-inline:7px}#legend{gap:6px}.layer{padding:0 2px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+  @page{size:A4;margin:14mm}
+  :root{color-scheme:light;background:white;color:#152123}
+  body{height:auto;display:block;overflow:visible}
+  body>*:not(#sheet){display:none!important}
+  #sheet{display:block!important;font-size:10pt}
+  #sheet h1{font-size:19pt}#sheet h2{font-size:13pt;margin:16px 0 6px}#sheet p,#sheet small{color:#37424a;font-size:9.5pt}
+  #sheet>svg{width:100%;height:76mm;margin:10px 0;background:#101419;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  #sheet table{width:100%;border-collapse:collapse;font-size:9pt}#sheet th,#sheet td{text-align:left;padding:4px 6px;border-bottom:1px solid #ced4df;overflow-wrap:anywhere}#sheet tr{break-inside:avoid}
+}
+.workspace>.popover{bottom:76px}
+@media(max-width:850px){
+  .workspace{height:auto;grid-template-rows:auto clamp(250px,54vw,430px) auto auto}
+  .workspace>.popover,.workspace>#trace{position:static;margin:3px 12px 8px;max-width:calc(100% - 24px);max-height:none;box-shadow:none}
+  .canvasFoot{grid-row:4}.workspace>.popover{grid-row:3}.workspace #stage{grid-row:2}
+}
+@media(max-width:650px){.workspace{grid-template-rows:auto clamp(186px,55vw,345px) auto auto}}
+@media(max-width:850px){body.focus .workspace{grid-template-rows:auto minmax(0,1fr) auto auto}}
+body,.workspace{grid-template-columns:minmax(0,1fr)}
+main,header,footer,.popover,.popover strong,.popover p{min-width:0}
+@media(max-width:850px){.workspace>#trace{width:auto;overflow-wrap:anywhere}.workspace>.popover{width:auto}}
 </style>
-</head><body>
-<header><div class="shell top">
-  <strong><svg width="35" height="35" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#113f39"/><path d="M6 24h7l10-12h7M6 12h7m10 12h7" stroke="#aff8c4" stroke-width="3" fill="none"/><g fill="#fff"><circle cx="7" cy="12" r="2.8"/><circle cx="7" cy="24" r="2.8"/><circle cx="29" cy="12" r="2.8"/><circle cx="29" cy="24" r="2.8"/></g></svg>TraceMend <em>救板台</em></strong>
-  <div class="actions"><span class="private">●　离线推演</span><button id="open">打开 PCB</button><button id="save" class="solid">导出报告 ↓</button></div>
-  <input type="file" id="file" hidden accept=".epcb2,.eprj3" multiple>
-</div></header>
-<main class="shell">
-<section class="intro"><div><div id="source"></div><h1 id="headline"></h1><p id="subtitle"></p></div>
-<label>切换任务<select id="scenario"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select></label></section>
-<div class="workspace">
-<section class="viewer">
-  <div class="tools"><div id="modes" role="group" aria-label="推演状态">
-    <button data-mode="after">改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
-  </div><div class="scale"><button id="minus" title="缩小" aria-label="缩小">−</button><button id="zoom" title="复位">100%</button><button id="plus" title="放大" aria-label="放大">＋</button></div></div>
-  <div id="stage"><svg id="pcb" role="img" aria-label="双层板焊盘、铜线和当前改接状态"></svg></div>
-  <div class="legend" id="legend"></div>
-</section>
-<section class="panel" aria-live="polite">
-<div id="proof"></div><div id="steps"></div><div id="note"></div>
-</section>
-</div>
-<section class="panel params">
-  <div class="row"><h2>改接条件</h2><button id="reset">恢复默认</button></div>
-  <form id="setup">
-    <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
-    <label>目标焊盘<select id="from"></select></label>
-    <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
-    <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
-    <button class="solid">重新计算</button>
-    <details><summary>更多限制</summary>
-      <div class="extra"><label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
-      <label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
-      <label>额外净空 (mil)<input id="margin" value="3" type="number" min="0" max="1000" step="0.5"></label></div>
-      <p>多个值用逗号分隔。改接时可在目标网络内另选可用焊盘。跨接按同面焊盘直线距离排序，优先避开窄焊盘。</p>
-    </details>
-  </form>
-</section>
-<section class="panel diagnose" id="diagnose" hidden>
-  <div class="row"><h2>用通断结果反查漏步</h2><small id="diagCount"></small></div>
-  <p id="diagHelp"></p>
-  <div id="observations"></div>
-  <div class="actions" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks">清空记录</button></div>
-  <p id="verdict" aria-live="polite"></p>
-  <small>仅考虑本方案中的步骤遗漏。依据两网内理想铜路计算，未计元件内通路、焊接缺陷或其他故障。</small>
-</section>
-<section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
-<details class="guide"><summary>导入自己的工程 · 适用范围</summary>
-<p>选择嘉立创 EDA 专业版文件夹工程中的一张 pcb/*.epcb2。可按住 Ctrl 或 ⌘ 同时选择配套 .eprj3 做 UUID 核对。只读本地数据，不上传文件。命令行可指定任意两个路径。</p>
-<p>适合已知低速信号。仅模拟所选网络的焊盘、直线、圆弧、通孔及泪滴。断点按直线段取样，跨接曲线只表达端点关系。底层以虚线投影，坐标始终按顶视图给出，切勿对照背面直接操作。未推断实际覆铜、阻焊开窗、元件遮挡、电压兼容性、信号质量和可焊性。此处仅供工程复核。</p></details>
-<footer><span>TraceMend · 本地计算</span><span>仅核对设计连通性，实物改动前请独立复核</span></footer>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8544" d="M8 2h20a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z"/><path d="M8 11h10l4 4h6M8 24h7l5-5h8M13 11v6" fill="none" stroke="#191919" stroke-width="2.7"/><g fill="#191919"><circle cx="13" cy="18" r="2.7"/><circle cx="27" cy="15" r="2.3"/><circle cx="9" cy="24" r="2.3"/></g></svg><strong>TraceMend</strong><span>救板台</span></div>
+  <div class="split"></div>
+  <label class="project"><i data-ico="board"></i><span id="projectName">指示灯改接</span><i data-ico="down"></i>
+    <select id="scenario" aria-label="切换任务"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select>
+  </label>
+  <div class="actions">
+    <button id="help" class="icon" title="使用指南和快捷键" aria-label="使用指南和快捷键"><i data-ico="help"></i></button>
+    <button id="open"><i data-ico="folder"></i>打开 PCB</button>
+    <button id="save" class="primary" aria-label="导出报告"><i data-ico="out"></i><span>导出报告</span></button>
+  </div>
+</header>
+<main>
+  <section class="workspace" aria-label="电路工作区">
+    <div class="bar">
+      <div id="modes" class="seg" role="group" aria-label="推演状态">
+        <button data-mode="after"><i data-ico="spark"></i>改接后</button><button data-mode="before">原板</button><button data-mode="cut">模拟漏断</button><button data-mode="wire">模拟漏接</button>
+      </div>
+      <div class="tools">
+        <label class="layer" title="仅改变显示，不影响计算"><i data-ico="layers"></i><span id="layerName">全部层</span><i data-ico="down"></i><select id="layer" aria-label="显示图层"><option value="3">全部层</option><option value="1">仅顶层</option><option value="2">仅底层</option></select></label>
+        <button id="expand" aria-label="收起或展开侧栏" title="收起或展开侧栏 F" class="icon"><i data-ico="layout"></i></button>
+      </div>
+    </div>
+    <div id="stage"><svg id="pcb" role="group" aria-label="可拖动的原板铜路图，点选焊盘检查属性"></svg>
+      <div id="tip" hidden></div>
+      <div id="ghost" hidden role="status">松开以导入本地 PCB</div>
+    </div>
+    <div id="pinPopup" class="popover" hidden></div>
+    <div id="trace" class="popover" hidden></div>
+    <div class="canvasFoot">
+      <div id="legend"></div>
+      <div class="scale">
+        <button id="minus" title="缩小" aria-label="缩小"><i data-ico="minus"></i></button><button id="zoom" aria-label="复位比例">100%</button><button id="plus" title="放大" aria-label="放大"><i data-ico="plus"></i></button><span></span><button id="fit" title="适应画布 0" aria-label="适应画布"><i data-ico="fit"></i></button>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <div class="task">
+      <div class="row"><span class="eyebrow" id="source"></span><button id="edit" class="link"><i data-ico="settings"></i>改接条件</button></div>
+      <h1 id="headline"></h1>
+      <div id="pairBar"></div>
+      <p id="subtitle"></p>
+    </div>
+    <div id="proof" aria-live="polite"></div>
+    <div class="tabs" role="tablist" aria-label="分析结果">
+      <button role="tab" id="planTab" aria-controls="planPanel" aria-selected="true">推演步骤</button>
+      <button role="tab" id="checkTab" aria-controls="checkPanel" aria-selected="false">逐对核对<span id="pairTotal"></span></button>
+      <button role="tab" id="whyTab" aria-controls="whyPanel" aria-selected="false">漏步反查</button>
+    </div>
+    <div id="planPanel" role="tabpanel" aria-labelledby="planTab">
+      <div id="steps"></div>
+      <div id="note"></div>
+      <div id="dataLink"></div>
+    </div>
+    <div id="checkPanel" role="tabpanel" aria-labelledby="checkTab" hidden>
+      <p id="method"></p><div id="checks"></div>
+    </div>
+    <div id="whyPanel" role="tabpanel" aria-labelledby="whyTab" hidden>
+      <div id="diagnose">
+        <div class="row"><h2>用通断结果反查漏步</h2></div>
+        <p id="diagCount"></p><p id="diagHelp"></p>
+        <div id="observations"></div>
+        <div class="row" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks" class="link">清空记录</button></div>
+        <p id="verdict" aria-live="polite"></p>
+        <small>反查仅覆盖本方案的步骤遗漏，未计元件内部通路、虚焊或其他故障。</small>
+      </div>
+    </div>
+  </aside>
 </main>
+<footer><div><span class="offline">本地运行</span><span id="boardInfo"></span></div><span id="location">拖动平移 · 滚轮缩放 · 点选焊盘</span><span>仅验证设计连通性</span></footer>
+<dialog id="settings" aria-labelledby="settingsLabel">
+  <div class="row"><h2 id="settingsLabel">改接条件</h2><button class="icon" data-dismiss aria-label="关闭条件设置"><i data-ico="x"></i></button></div>
+  <form id="setup">
+    <div class="grid">
+      <label>动作<select id="type"><option value="move">单脚改接</option><option value="swap">互换两脚</option></select></label>
+      <label>最多断点<select id="limit"><option value="2">2 处</option><option value="1">1 处</option><option value="0">禁止断线</option></select></label>
+      <label>目标焊盘<select id="from"></select></label>
+      <label id="toLabel"><span>接入此焊盘所在网络</span><select id="to"></select></label>
+    </div>
+    <label>不可切断的线段 ID<input id="keep" placeholder="如 tap1,main1"></label>
+    <div class="grid"><label>不可跨接的焊盘<input id="block" placeholder="如 U1.14,R4.2"></label>
+      <label>额外净空 (mil)<input id="margin" value="3" required type="number" min="0" max="1000" step="0.5"></label></div>
+    <p>用逗号分隔多个限制。跨接端点允许选用同一网络的其他焊盘。带 ⚠ 的网络禁止自动规划。</p>
+    <div class="dialogFoot"><button id="reset" type="button" class="link">恢复默认</button><button type="button" data-dismiss>取消</button><button class="primary">重新计算</button></div>
+  </form>
+</dialog>
+<dialog id="guide" aria-labelledby="guideLabel">
+  <div class="row"><h2 id="guideLabel">使用指南</h2><button data-dismiss class="icon" aria-label="关闭指南"><i data-ico="x"></i></button></div>
+  <h3>先试一次漏断</h3><p>选「模拟漏断」，再点「逐对核对」里的错误焊盘对，查看仍然导通的路径。在「漏步反查」里试填通断结果。</p>
+  <h3>查看原板</h3><p>拖动平移，滚轮缩放。点焊盘查看属性并设为改接端点。点步骤定位，点右侧开关模拟遗漏。底层按顶视投影，虚线表示底层走线。</p>
+  <h3>键盘</h3><p>1 至 4 切换回放，0 适应画布，F 收起侧栏，Esc 清除选中，? 查看指南。</p>
+  <h3>适用范围</h3><p>仅用于确认过的低速信号。局部按铜形状复算，未模拟周边覆铜、阻焊、器件遮挡、电气兼容性、施工空间和真实线长。底层不可按屏幕位置直接施工。</p>
+  <h3>工程数据</h3><p>项目在本机只读运算，不上传文件。报告含位号、坐标及网络名。对外分享前请检查敏感信息。</p>
+</dialog>
+<dialog id="importer" aria-labelledby="importLabel">
+  <div class="row"><h2 id="importLabel">打开本地工程</h2><button data-dismiss class="icon" aria-label="关闭导入"><i data-ico="x"></i></button></div>
+  <p>选择嘉立创 EDA 专业版文件夹工程中的一张 PCB。其他文件可分开选择。也可把工程文件直接拖到画布。</p>
+  <div id="files"></div><p id="fileError" role="alert"></p>
+  <div class="dialogFoot"><button data-dismiss>取消</button><button id="importGo" class="primary">只读导入</button></div>
+</dialog>
+<dialog id="exporter" aria-labelledby="exportLabel">
+  <div class="row"><h2 id="exportLabel">导出报告</h2><button data-dismiss class="icon" aria-label="关闭导出"><i data-ico="x"></i></button></div>
+  <p id="exportDetail"></p>
+  <button id="json" class="exportItem"><i data-ico="file"></i><span>计算记录 · JSON<small>保留条件、步骤、通断结果和所选路径</small></span><i data-ico="out"></i></button>
+  <button id="svgOut" class="exportItem"><i data-ico="board"></i><span>当前视图 · SVG<small>保留当前图层、视角和标记</small></span><i data-ico="out"></i></button>
+  <button id="print" class="exportItem"><i data-ico="print"></i><span>复核单 · 打印或另存 PDF<small>包含电路图、启用的步骤及错误焊盘对</small></span><i data-ico="out"></i></button>
+</dialog>
+<section id="sheet"></section>
 <script>
 // Coordinates in mil, Y up. A primitive is a filled polygon or a stroked polyline.
 const Geo = (() => {
@@ -659,6 +867,53 @@ if(typeof module!=='undefined')module.exports=Rescue;
 
 </script>
 <script>
+// A traceable witness for a single pad pair. Rebuild edges from the active pieces,
+// independently of the disjoint-set labels. Each step names an original PCB object.
+const Evidence=((G)=>{
+  'use strict';
+  function inspect(state,wires,a,b){
+    const parts=state.pieces,adj=parts.map(()=>[]),pins=new Map();
+    function link(i,j,wire=null){
+      adj[i].push({j,wire});adj[j].push({j:i,wire});
+    }
+    for(let i=0;i<parts.length;i++){
+      const p=parts[i];
+      if(p.kind==='PAD')pins.set(p.pin,i);
+      for(let j=0;j<i;j++)if(G.touch(p,parts[j]))link(i,j);
+    }
+    wires.forEach(({a,b},i)=>link(pins.get(a),pins.get(b),i));
+    if(a===b||!pins.has(a)||!pins.has(b))throw Error('请选择两个不同的任务焊盘');
+    const start=pins.get(a),end=pins.get(b);
+    function walk(seed){
+      const queue=[seed],seen=new Map([[seed,null]]);
+      for(let k=0;k<queue.length;k++){
+        const i=queue[k];
+        for(const {j,wire} of adj[i]){
+          if(seen.has(j))continue;
+          seen.set(j,{prev:i,wire});queue.push(j);
+        }
+      }
+      return seen;
+    }
+    const s=walk(start),ok=s.has(end);
+    if(ok!==(state.at.get(a)===state.at.get(b)))throw Error('逐段追踪与连通分量不一致');
+    const entry=i=>({index:i,id:parts[i].id,kind:parts[i].kind,pin:parts[i].pin,layer:parts[i].l});
+    const island=m=>[...m.keys()].map(entry);
+    if(!ok)return {a,b,connected:false,sides:[island(s),island(walk(end))]};
+    const path=[entry(end)];
+    for(let j=end;j!==start;){
+      const {prev,wire}=s.get(j);
+      if(wire!==null)path.push({kind:'JUMPER',wire,a:wires[wire].a,b:wires[wire].b,layer:wires[wire].l});
+      path.push(entry(prev));j=prev;
+    }
+    return {a,b,connected:true,path:path.reverse()};
+  }
+  return {inspect};
+})(typeof module==='undefined'?Geo:require('./geometry'));
+if(typeof module!=='undefined')module.exports=Evidence;
+
+</script>
+<script>
 // Original reduced fixtures, encoded in the same record grammar as .epcb2.
 // These are test circuits, not complete CAD projects or fabricable boards.
 const Lab = (variant='branch')=>{
@@ -720,122 +975,322 @@ if(typeof module!=='undefined')module.exports=Lab;
 </script>
 <!-- optional local example -->
 <script>
-// Top view in board coordinates. The bottom side is projected, not mirrored.
-const Drawing=(()=>{
-  const svg=document.querySelector('#pcb'),$=id=>document.getElementById(id);
-  let rect,scale=1,offset=[0,0],drag;
-  const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-  const top=p=>[p[0],-p[1]];
-  function view(){
-    if(!rect)return;
-    const [x,y,w,h]=rect,dx=w/scale,dy=h/scale;
-    svg.setAttribute('viewBox',[x+w/2-dx/2+offset[0],y+h/2-dy/2+offset[1],dx,dy].join(' '));
-    $('zoom').textContent=Math.round(scale*100)+'%';
-  }
-  function reset(){scale=1;offset=[0,0];view()}
-  function zoom(k){scale=Math.max(0.6,Math.min(12,scale*k));view()}
-  $('zoom').onclick=reset;$('minus').onclick=()=>zoom(0.8);$('plus').onclick=()=>zoom(1.25);
-  svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...offset]};
-  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
-  svg.onpointermove=e=>{
-    if(!drag)return;
-    const s=svg.getScreenCTM().a;
-    offset=[drag[2]+(drag[0]-e.clientX)/s,drag[3]+(drag[1]-e.clientY)/s];view();
+const Icon=(()=>{
+  const d={
+    board:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2Zm3 4h3v4H8zM15 8h2m-2 4h2m-9 4h9',
+    folder:'M3 16V6a2 2 0 0 1 2-2h5l2.4 3H19a2 2 0 0 1 2 2v1M3 19l2-8h17l-2 8H3Z',
+    out:'M12 3v12m-5-5 5 5 5-5M4 15v3q0 2 2 2h12q2 0 2-2v-3',
+    down:'m6 9 6 6 6-6',right:'m9 6 6 6-6 6',arrow:'M4 12h16m-6-6 6 6-6 6',
+    help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 .5-1 1.5M12 16.8v.2',
+    spark:'M4 15h5l5-6h6M4 8h5m6 8h5M4 13a2 2 0 1 0 0 4 2 2 0 1 0 0-4M20 7a2 2 0 1 0 0 4 2 2 0 1 0 0-4',
+    layers:'m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+    layout:'M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2M15 4v16',
+    settings:'M3 7h5m4 0h9M3 17h10m4 0h4M8 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+    x:'m6 6 12 12M6 18 18 6',minus:'M5 12h14',plus:'M5 12h14M12 5v14',
+    fit:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',tick:'m5 12 4 4L19 6',
+    link:'M9 15l6-6m-4-2 2-2a4.2 4.2 0 1 1 6 6l-2 2m-4 4-2 2a4.2 4.2 0 0 1-6-6l2-2',
+    swap:'M3 8h17l-4-4M21 16H4l4 4',file:'M5 3h10l4 4v14H5V3m9 0v5h5M8 12h8m-8 4h6',
+    print:'M7 8V3h10v5M6 17H3V8h18v9h-3M7 14h10v7H7zM17 11h1',
+    aim:'M12 3v4m0 10v4M3 12h4m10 0h4M5 12a7 7 0 1 0 14 0 7 7 0 1 0-14 0',
+    warn:'M11 4a1.2 1.2 0 0 1 2 0l9 16H2zM12 10v4m0 3v.1',
+    pass:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6',
+    cut:'M3 12h4m10 0h4M9 9l6 6m0-6-6 6',wire:'M5 16Q12 0 19 16M3 16a2 2 0 1 1 4 0 2 2 0 1 1-4 0M17 16a2 2 0 1 1 4 0 2 2 0 1 1-4 0'
   };
-  function text(x,y,s,size,fill='#f5f2e6',anchor='middle'){
-    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="600" fill="'+fill+'" stroke="#132c2b" stroke-width="'+size*.23+'" stroke-linejoin="round" paint-order="stroke">'+esc(s)+'</text>';
+  const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d[k]+'"/></svg>';
+  document.querySelectorAll('[data-ico]').forEach(i=>i.outerHTML=icon(i.dataset.ico));
+  return icon;
+})();
+
+</script>
+<script>
+// All source coordinates use mil, Y up. The reverse side is an overlay in top view.
+const Drawing=(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id),svg=$('pcb'),tip=$('tip');
+  const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+  const xy=([x,y])=>[x,-y],aqua='#42e3db',gold='#ffc05c',purple='#c3a4ff',red='#ff7b6b';
+  let layers=3,frame,scale=1,pan=[0,0],drag,state,selected=null;
+  const defs=`<defs>
+    <linearGradient id="solder" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#255548"/><stop offset=".55" stop-color="#1a433b"/><stop offset="1" stop-color="#12352f"/>
+    </linearGradient>
+    <linearGradient id="chip" x2=".85" y2=".5"><stop stop-color="#333c40"/><stop offset=".6" stop-color="#1d2528"/><stop offset="1" stop-color="#131a1c"/></linearGradient>
+    <linearGradient id="pad" x2=".3" y2="1"><stop stop-color="#f0dba5"/><stop offset=".38" stop-color="#ccad70"/><stop offset=".97" stop-color="#9f8051"/></linearGradient>
+    <linearGradient id="tin" x2="0" y2="1"><stop stop-color="#b3b9ae"/><stop offset=".48" stop-color="#e4e3ce"/><stop offset="1" stop-color="#828f88"/></linearGradient>
+    <pattern id="grain" patternUnits="userSpaceOnUse" width="5" height="5"><path d="M0 0h1M3 2h1" stroke="#caebe1" stroke-opacity=".11" stroke-width="1.3"/></pattern>
+  </defs>`;
+  function rect(x,y,w,h,fill,r=0,stroke='none',sw=1){
+    return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" rx="'+r+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
   }
   function dot([x,y],r,fill,stroke='none',w=0){
     return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
   }
-  const colors=['#ffc46a','#52ded9'],wire='#dab7ff',coral='#ff7b64';
-  function shape(s,color){
-    const path=s.pts.map(p=>top(p).map(v=>+v.toFixed(3)).join(',')).join(' ');
-    const dash=s.l===2&&s.kind!=='PAD'?' stroke-dasharray="14 7"':'';
-    const title='<title>'+esc([s.pin||s.id,s.net,s.l===2?'底面':s.l===3?'通孔':'顶面'].join(' · '))+'</title>';
-    const body=s.pts.length===1||s.pts.length===2&&Geo.dist(...s.pts)===0?dot(top(s.pts[0]),s.r,color):
-      s.filled?'<polygon points="'+path+'" fill="'+color+'"/>':
-      '<polyline points="'+path+'" stroke="'+color+'" stroke-width="'+(s.r*2)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"'+dash+'/>';
-    return '<g>'+title+body+((s.l===3&&s.center)||s.kind==='VIA'?dot(top(s.center||s.pts[0]),s.kind==='VIA'?s.r*.52:Math.min(s.w,s.h)*.24,'#0d2421'):'')+'</g>';
+  function line(d,c,w,extra=''){
+    return '<path d="'+d+'" stroke="'+c+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+w+'" fill="none" '+extra+'/>';
   }
-  function draw(board,t,replay,cuts,wires,fit){
-    const active=t?.atoms||board.atoms,full=board.uuid?.startsWith('demo-');
-    const frame=full?board.atoms:active;
-    const minX=Math.min(...frame.map(s=>s.box[0])),minY=-Math.max(...frame.map(s=>s.box[3]));
-    const maxX=Math.max(...frame.map(s=>s.box[2])),maxY=-Math.min(...frame.map(s=>s.box[1]));
-    const w=maxX-minX,h=maxY-minY,u=Math.max(w/1400,h/800,0.17);
-    rect=[minX-105*u,minY-105*u,w+210*u,h+210*u];
-    let s='<defs><linearGradient id="brd" x2=".6" y2="1"><stop stop-color="#225048"/><stop offset="1" stop-color="#153832"/></linearGradient></defs>';
-    if(full){
-      s+='<rect x="-27" y="-775" width="1430" height="777" rx="36" fill="url(#brd)" stroke="#709a81" stroke-width="3"/>';
-      for(const c of [[24,-723],[24,-50],[1353,-723],[1353,-43]])s+=dot(c,23,'#0b2924','#9d9c75',7);
-      s+='<rect x="205" y="-626" width="230" height="442" rx="10" fill="#182225" stroke="#54716c" stroke-width="3"/>';
-      s+=dot([233,-592],11,'#3b4a4b')+text(320,-413,'U1',33)+text(320,-370,'TM16',22,'#a4b6ae');
-      for(const [a,x,y] of [['R4',907,685],['D1',1095,685],['C1',634,680],['C2',598,83]]){
-        s+='<rect x="'+(x-34)+'" y="'+(-y-19)+'" width="68" height="38" fill="'+(a==='D1'?'#d9b04d':'#162121')+'"/>';
-        s+=text(x,-y-39,a,23,'#abc7bc');
-      }
-      s+=text(1090,-62,'TM–16  /  REV A',24,'#a3c5b2');
-      s+=text(98,-659,'J1',22,'#a3c5b2')+text(1330,-640,'J2',22,'#a3c5b2');
+  function label(x,y,v,size,color='#f1f6f3',anchor='middle'){
+    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="600" fill="'+color+'">'+esc(v)+'</text>';
+  }
+  function example(){
+    let s='';
+    for(let n=5;n>=1;n--)s+=rect(-27,-775+2*n,1430,777,'#0c221e',40,'#1a342d',3);
+    s+=rect(-27,-775,1430,777,'url(#solder)',40,'#55816b',3)+rect(-27,-775,1430,777,'url(#grain)',40);
+    s+=rect(-16,-764,1408,755,'none',33,'#85ad962e',2);
+    for(const [x,y] of [[24,-723],[24,-50],[1353,-723],[1246,-50]]){
+      s+=dot([x,y],29,'none','#cfe1c477',2)+dot([x,y],23,'#101b19','url(#pad)',7)+dot([x,y],17,'#0f1618');
     }
-    const selected=new Set(active);
+    const silk='#b8d1bc';
+    s+=label(106,-713,'TM–16',30,silk,'start')+label(109,-677,'REV  A',18,silk,'start');
+    s+=label(313,-664,'U1',22,silk)+label(111,-609,'J1',22,silk)+label(1330,-631,'J2',22,silk);
+    s+=rect(8,-693,80,575,'none',9,silk,2);
+    s+=rect(1290,-618,80,575,'none',9,silk,2);
+    s+=rect(195,-630,250,451,'none',8,silk,2);
+    s+=dot([186,-612],7,silk);
+    for(const [ref,x,y] of [['R4',907,685],['D1',1095,685],['C1',634,680],['C2',598,83]]){
+      s+=label(x,-y-43,ref,21,silk)+rect(x-67,-y-30,134,60,'none',6,'#abc4aa',2);
+    }
+    s+=label(1169,-59,'SIGNAL LAB',21,'#a8c3ad','end');
+    for(let j=0;j<3;j++)s+=line('M'+(932+j*22)+' -72l-12 14',silk,7);
+    return s;
+  }
+  function packages(){
+    let s=rect(210,-615,230,446,'#08131488',12);
+    for(let j=0;j<8;j++)for(const x of [162,421])
+      s+=rect(x,-586+j*50,56,12,'url(#tin)',1)+rect(x+20,-586+j*50,6,12,'#5e6765');
+    s+=rect(206,-623,228,436,'url(#chip)',9,'#101a1c',4);
+    s+=rect(211,-618,218,425,'none',8,'#434e4f',2);
+    s+=dot([241,-588],11,'#171d22','#4d595c',2)+dot([320,-622],17,'#30413e');
+    s+=label(320,-425,'TM16',37,'#a5aeab')+label(320,-380,'QF · 08',23,'#758580');
+    for(const [x,y,n] of [[907,685,'102'],[1095,685,'LED'],[634,680,''],[598,83,'']]){
+      s+=rect(x-36,-y-17,79,43,'#0004',4)+rect(x-41,-y-20,82,40,'url(#tin)',4);
+      s+=rect(x-28,-y-20,56,40,n==='LED'?'#f3d992':n?'#172125':'#af8159',3);
+      if(n==='LED')s+=rect(x-17,-y-12,26,24,'#f4b13a',3)+rect(x+18,-y-20,6,40,'#586c46');
+      else if(n)s+=label(x,-y+6,n,17,'#c4cdc3');
+    }
+    return s;
+  }
+  function shape(p,c,quiet=false){
+    if(!(p.l&layers))return '';
+    const path=p.pts.map(k=>xy(k).map(v=>+v.toFixed(3)).join(',')).join(' ');
+    const dash=p.l===2&&p.kind!=='PAD'&&layers===3?'stroke-dasharray="20 19"':'';
+    const pin=p.kind==='PAD'&&p.pin&&p.net;
+    const hole=p.l===3&&(p.kind==='PAD'||p.kind==='VIA');
+    const point=p.pts.length===1||(p.pts.length===2&&Geo.dist(...p.pts)===0);
+    const body=point?dot(xy(p.pts[0]),p.r,c):
+      p.filled?'<polygon points="'+path+'" fill="'+c+'"/>':line('M'+path,c,p.r*2,dash);
+    const center=hole?xy(p.center||p.pts[0]):null;
+    const content=body+(hole?dot(center,p.kind==='VIA'?p.r*.52:Math.min(p.w,p.h)*.248,'#10201e','#1d282766',1):'');
+    const name=p.pin||p.id;
+    return '<g '+(pin?'data-pin="'+esc(p.pin)+'" tabindex="0" role="button" aria-label="查看焊盘 '+esc(p.pin)+'" ':'')+
+      'data-tip="'+esc([name,p.net,p.l===2?'底层':p.l===3?'通孔':'顶层'].filter(Boolean).join(' · '))+'"'+(quiet?' opacity=".27"':'')+'>'+content+'</g>';
+  }
+  function bounds(ps){
+    const box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const p of ps){
+      box[0]=Math.min(box[0],p.box[0]);box[1]=Math.min(box[1],-p.box[3]);
+      box[2]=Math.max(box[2],p.box[2]);box[3]=Math.max(box[3],-p.box[1]);
+    }
+    return box;
+  }
+  function view(){
+    if(!frame)return;
+    const [x,y,w,h]=frame,dx=w/scale,dy=h/scale;
+    svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
+    $('zoom').textContent=Math.round(scale*100)+'%';
+  }
+  function reset(){scale=1;pan=[0,0];view()}
+  function focus(center,zoom){
+    const [x,y,w,h]=frame;
+    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=zoom;view();
+  }
+  function zoom(k,c){
+    const prev=scale;scale=Math.min(16,Math.max(.55,k*prev));
+    if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
+    view();
+  }
+  function render(fit){
+    const {board,t,replay,cuts,wires,evidence}=state;
+    const demo=board.uuid?.startsWith('demo-'),active=t?.atoms||board.atoms;
+    const [x0,y0,x1,y1]=demo?[-27,-775,1403,2]:bounds(active);
+    const w=x1-x0,h=y1-y0,u=Math.max(w/1400,h/800,.17);
+    const padX=demo?98:178,padY=demo?78:130;
+    frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
+    const selectedSet=new Set(t?.atoms||[]),colors=[gold,aqua];
+    const canvas=svg.getBoundingClientRect();
+    const k=1/Math.max(.02,Math.min(canvas.width/frame[2],canvas.height/frame[3]));
+    const fs=Math.max(20*u,Math.min(39*u,12*k));
+    let s=defs+'<g font-family="SFMono-Regular, Menlo, Consolas, monospace">';
+    if(demo)s+=example();
+    let bg='',pads='';
     for(const p of board.atoms){
-      if(t&&selected.has(p))continue;
-      if(p.box[2]<rect[0]||p.box[0]>rect[0]+rect[2]||-p.box[1]<rect[1]||-p.box[3]>rect[1]+rect[3])continue;
-      s+=shape(p,p.kind==='PAD'?(full?'#ac9f72':'#686f58'):p.kind==='VIA'?'#587968':full?'#578171':'#38534c');
+      if(selectedSet.has(p))continue;
+      if(p.box[2]<frame[0]-w||p.box[0]>frame[0]+frame[2]+w||-p.box[1]<frame[1]-h||-p.box[3]>frame[1]+frame[3]+h)continue;
+      if(p.kind==='PAD')pads+=shape(p,demo?'url(#pad)':'#706952',!!evidence);
+      else bg+=shape(p,p.kind==='VIA'?'#80a48b':demo?(p.l===2?'#3b7669':'#518879'):'#334c47',!!evidence);
     }
+    s+=bg+pads;
+    if(demo&&layers&1)s+='<g pointer-events="none" opacity="'+(evidence?.connected ? .45 : 1)+'">'+packages()+'</g>';
     if(t){
       const {pieces,root,at}=replay;
-      const color=new Map();
+      const path=evidence?.path||[],mark=new Set(path.filter(p=>p.kind!=='JUMPER').map(p=>p.index));
+      const wireSet=new Set(path.filter(p=>p.kind==='JUMPER').map(p=>p.wire));
+      const left=new Set(evidence?.sides?.[0].map(p=>p.index)),right=new Set(evidence?.sides?.[1].map(p=>p.index));
+      const names=new Map();
       for(const p of t.pins){
-        const group=at.get(p.pin),n=t.target.get(p.pin);
-        if(!color.has(group))color.set(group,n);else if(color.get(group)!==n)color.set(group,null);
+        const g=at.get(p.pin),n=t.target.get(p.pin);
+        if(!names.has(g))names.set(g,n);else if(names.get(g)!==n)names.set(g,null);
       }
-      pieces.forEach((p,i)=>{
-        const group=root(i);
-        const name=color.has(group)?color.get(group):p.net;
-        const hue=(!cuts.length&&!wires.length)?colors[t.nets.indexOf(p.net)]:name?colors[t.nets.indexOf(name)]:coral;
-        s+=shape(p,hue);
+      const paint=(p,i)=>{
+        const g=root(i),name=names.has(g)?names.get(g):p.net;
+        let hue=cuts.length+wires.length===0?colors[t.nets.indexOf(p.net)]:name?colors[t.nets.indexOf(name)]:red;
+        if(evidence){
+          if(mark.has(i))hue=red;
+          else if(left.has(i))hue=gold;
+          else if(right.has(i))hue=aqua;
+        }
+        const faint=evidence&&!(mark.has(i)||left.has(i)||right.has(i));
+        return shape(p,hue,faint);
+      };
+      for(const pass of [0,1,2])pieces.forEach((p,i)=>{
+        if((p.kind==='PAD'?2:p.kind==='VIA'?1:0)===pass)s+=paint(p,i);
       });
+      let overlay='';
+      const badges=[];
+      function badge(x,y,txt,color,position=1){
+        const W=(.61*txt.length+1.12)*fs,H=1.65*fs;
+        let cx=x,cy=y;
+        for(let j=0;j<10;j++){
+          if(!badges.some(b=>Math.abs(cx-b.x)<(W+b.w)/2+3*u&&Math.abs(cy-b.y)<H+3*u))break;
+          cy+=position*(H+5*u);
+          if(cy>frame[1]+frame[3]-H/2||cy<frame[1]+H/2){cy=y;position*=-1}
+        }
+        badges.push({x:cx,y:cy,w:W});
+        return rect(cx-W/2,cy-H/2,W,H,'#0d1b1dee',.4*fs,color,1.25*u)+label(cx,cy+fs*.34,txt,fs,color);
+      }
       for(const [i,c] of cuts.entries()){
-        const [x,y]=top(c.c),r=19*u;
-        s+=dot([x,y],r*1.55,'#112725',coral,3*u)+'<path d="M'+(x-r*.64)+' '+(y-r*.64)+' l'+(r*1.28)+' '+(r*1.28)+'m0 '+(-r*1.28)+'l'+(-r*1.28)+' '+(r*1.28)+'" stroke="'+coral+'" stroke-width="'+6*u+'" stroke-linecap="round"/>';
-        s+=text(x+39*u,y+31*u,'×'+(c.step||i+1),27*u,coral,'start');
+        if(!(c.l&layers))continue;
+        const [x,y]=xy(c.c),r=fs*.58;
+        overlay+=dot([x,y],r*1.43,'#371f22',red,2.6*u)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
+        const off=(i%2===0&&cuts.length>1?-1:1)*fs*2.46;
+        overlay+=badge(x+off,y,'×'+(c.step||i+1),red);
       }
       for(const [i,j] of wires.entries()){
-        const a=top(board.pins.get(j.a).center),b=top(board.pins.get(j.b).center);
-        const dx=b[0]-a[0],dy=b[1]-a[1],d=Geo.dist(a,b),v=(i%2?1:-1)*Math.min(d*.19,u*146);
-        const mid=[(a[0]+b[0])/2-v*dy/(d||1),(a[1]+b[1])/2+v*dx/(d||1)];
-        const path='M'+a+' Q'+mid+' '+b;
-        for(const [c,sw] of [['#112927',19],[wire,9]])s+='<path d="'+path+'" stroke="'+c+'" stroke-linecap="round" stroke-width="'+sw*u+'" fill="none"/>';
-        for(const pt of [a,b])s+=dot(pt,12*u,wire,'#412e56',4*u);
+        if(!(j.l&layers))continue;
+        const a=xy(board.pins.get(j.a).center),b=xy(board.pins.get(j.b).center);
+        const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,v=(i%2?1:-1)*Math.min(d*.27,u*174);
+        const mid=[(a[0]+b[0])/2-v*dy/d,(a[1]+b[1])/2+v*dx/d];
+        const curve='M'+a+' Q'+mid+' '+b,highlight=!evidence?.connected||wireSet.has(i);
+        s+='<g pointer-events="none" opacity="'+(highlight?1:.18)+'">'+line(curve,'#151527bf',fs*.75)+line(curve,'#9768e8',fs*.435)+line(curve,'#d9c5ff',fs*.22);
+        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',3*u)+dot(p,fs*.17,'#fff');
+        s+='</g>';
+        overlay+=badge((a[0]+b[0]+2*mid[0])/4,(a[1]+b[1]+2*mid[1])/4,'W'+j.step,purple);
       }
-      const used=[];
-      for(const p of t.pins){
-        const [x,y]=top(p.center),d=Math.max(31*u,Math.max(p.w,p.h)/2+10*u);
-        const edge=!full&&p.l===3&&(y-minY<h*.22||maxY-y<h*.22);
-        if(edge){
-          const ty=y+(y-minY<h*.22?-1:1)*(d+13*u)+8*u;
-          s+=text(x,ty,p.pin,28*u);
-          continue;
+      const showPins=t.pins.filter(p=>p.l&layers);
+      for(const p of showPins){
+        const [x,y]=xy(p.center);
+        const major=p.pin===t.q.from||p.pin===t.q.to||p.pin===evidence?.a||p.pin===evidence?.b;
+        if(showPins.length>10&&!major)continue;
+        const far=Math.max((p.w+p.h)*.25+fs*1.26,fs*1.72);
+        const side=x<x0+.45*w?1:-1;
+        let tx=x+side*(far+fs*1.27),ty=y-fs*1.28;
+        if(demo){
+          if(p.ref==='U1'){ty=y-fs*1.12;tx=x+fs*2.82}
+          if(p.ref==='R4'){ty=y;tx=x-far-fs*1.64}
+          if(p.ref==='J2'){ty=y-fs*1.28;tx=x-fs*3.02}
+        }else if(p.l===3&&(y<y0+.23*h||y>y1-.23*h)){
+          tx=x;ty=y+(y<y0+.23*h?-1:1)*far;
         }
-        const right=(x-minX)<w*.55||p.ref==='R4';
-        let tx=x+(right?1:-1)*(d+7*u),ty=y+(p.ref==='R4'?48:9)*u;
-        if(full&&p.ref!=='R4')ty-=24*u;
-        if(full&&p.ref==='R4'){tx=x-42*u;ty=y+8*u}
-        const anchor=full&&p.ref==='R4'?'end':right?'start':'end';
-        while(used.some(q=>Math.abs(tx-q[0])<120*u&&Math.abs(ty-q[1])<33*u))ty+=35*u;
-        used.push([tx,ty]);
-        if(Math.abs(ty-y)>22*u)s+='<path d="M'+x+' '+y+' L'+tx+' '+(ty-8*u)+'" stroke="#dadbc5" stroke-width="'+1.5*u+'"/>';
-        s+=text(tx,ty,p.pin,29*u,'#f5fff9',anchor);
+        const lift=ty<y?-1:1;
+        const tag=badge(tx,ty,p.pin,major?'#ffffff':'#c1dbd6',lift);
+        const end=badges.at(-1);
+        overlay+=line('M'+x+' '+y+'L'+end.x+' '+end.y,'#d0ece69c',1.5*u)+tag;
       }
+      s+='<g pointer-events="none">'+overlay+'</g>';
     }
-    svg.innerHTML='<g font-family="ui-monospace,Consolas,monospace">'+s+'</g>';
+    if(selected&&board.pins.has(selected)){
+      const p=board.pins.get(selected);
+      s+=dot(xy(p.center),Math.max(p.w,p.h)/2+10*u,'none','#fff',3*u);
+    }
+    svg.innerHTML=s+'</g>';
     if(fit)reset();else view();
     $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
-      '<span style="color:'+coral+'">⊗ 断点</span><span><i style="background:'+wire+'"></i>跨接</span><span>顶视 · 底层虚线</span>';
+      '<span style="color:'+red+'">'+Icon('cut')+'断点</span><span style="color:'+purple+'">'+Icon('wire')+'跨接</span>';
   }
-  return {draw,esc};
+  function draw(board,t,replay,cuts,wires,fit,evidence){
+    selected=null;state={board,t,replay,cuts,wires,evidence};tip.hidden=true;$('pinPopup').hidden=true;render(fit);
+  }
+  function pick(pin){
+    const p=state.board.pins.get(pin);if(!p)return;
+    svg.dispatchEvent(new CustomEvent('clearpath'));
+    selected=pin;render();tip.hidden=true;
+    const box=$('pinPopup');box.hidden=false;
+    const denied=state.board.excluded.get(p.net);
+    box.innerHTML='<div class="row"><strong>'+esc(pin)+' · '+esc(p.net)+'</strong><button class="icon" aria-label="关闭焊盘信息">'+Icon('x')+'</button></div>'+
+      '<p>'+['','顶层','底层','通孔'][p.l]+' &nbsp; '+p.center.map(x=>x.toFixed(2)).join(', ')+' mil</p>'+
+      (denied?'<p class="bad">'+esc(denied)+'</p>':'<div class="pinActions"><button data-end="from">设为目标焊盘</button><button data-end="to">设为接入端</button></div>');
+    box.onclick=e=>{
+      const b=e.target.closest('button');if(!b)return;
+      closePin();
+      if(b.dataset.end)svg.dispatchEvent(new CustomEvent('choosepad',{detail:{pin,end:b.dataset.end}}));
+    };
+  }
+  function closePin(){if(!selected)return;selected=null;$('pinPopup').hidden=true;render()}
+  const local=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  svg.onpointerdown=e=>{
+    if(!frame)return;
+    const pin=e.target.closest('[data-pin]')?.dataset.pin;
+    drag={x:e.clientX,y:e.clientY,pan:pan.slice(),pin,moved:false};tip.hidden=true;svg.setPointerCapture(e.pointerId);
+  };
+  svg.onpointerup=()=>{
+    if(!drag)return;
+    const d=drag;drag=null;
+    if(!d.moved){if(d.pin)pick(d.pin);else closePin()}
+  };
+  svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
+  svg.onpointerleave=()=>{tip.hidden=true;$('location').textContent='拖动平移 · 滚轮缩放 · 点选焊盘'};
+  svg.onpointermove=e=>{
+    if(!frame)return;
+    const c=local(e);
+    $('location').textContent='X '+c.x.toFixed(1)+'   Y '+(-c.y).toFixed(1)+'  mil';
+    if(drag){
+      const dx=drag.x-e.clientX,dy=drag.y-e.clientY;
+      if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+      drag.moved=true;
+      const m=svg.getScreenCTM().a;
+      pan=[drag.pan[0]+dx/m,drag.pan[1]+dy/m];view();return;
+    }
+    const hit=e.target.closest('[data-tip]');tip.hidden=!hit||e.pointerType==='touch';
+    if(!tip.hidden){
+      const b=svg.getBoundingClientRect();tip.textContent=hit.dataset.tip;
+      tip.style.left=Math.max(2,Math.min(b.width-tip.offsetWidth-5,e.clientX-b.left+14))+'px';
+      tip.style.top=Math.max(2,Math.min(b.height-tip.offsetHeight-5,e.clientY-b.top+16))+'px';
+    }
+  };
+  svg.addEventListener('wheel',e=>{
+    if(!frame)return;e.preventDefault();
+    const c=local(e);zoom(Math.exp(Math.max(-.35,Math.min(.35,-e.deltaY*.003))),[c.x,c.y]);tip.hidden=true;
+  },{passive:false});
+  svg.onkeydown=e=>{
+    const p=e.target.closest('[data-pin]')?.dataset.pin;
+    if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(p)}
+  };
+  $('layer').onchange=()=>{
+    layers=Number($('layer').value);$('layerName').textContent=$('layer').selectedOptions[0].textContent;
+    closePin();render();
+  };
+  function all(){layers=3;$('layer').value='3';$('layerName').textContent='全部层'}
+  $('zoom').onclick=$('fit').onclick=reset;$('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
+  $('expand').onclick=()=>{document.body.classList.toggle('focus');reset()};
+  new ResizeObserver(()=>{if(state)render()}).observe(svg);
+  function snapshot(){
+    const node=svg.cloneNode(true);
+    node.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    node.setAttribute('width','1400');node.setAttribute('height','840');
+    const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    for(const [k,v] of Object.entries({x:'-1000000',y:'-1000000',width:'2000000',height:'2000000',fill:'#101419'}))bg.setAttribute(k,v);
+    node.prepend(bg);return node.outerHTML;
+  }
+  return {draw,esc,focus,view,reset,closePin,all,snapshot};
 })();
 
 </script>
@@ -843,56 +1298,104 @@ const Drawing=(()=>{
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id),esc=Drawing.esc;
-  const input=$('file'),scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')];
-  let board,result,report,fileBoard,cuts,wires,chosen,mode;
+  const scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')],tabs=[...document.querySelectorAll('[role=tab]')];
   const official=typeof LocalExample==='undefined'?null:LocalExample;
   if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
+  let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
+  let committed,external=null;
+  const titles={branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
+  function tab(id){
+    for(const b of tabs){
+      const on=b.id===id;
+      b.setAttribute('aria-selected',String(on));$(b.getAttribute('aria-controls')).hidden=!on;
+    }
+  }
+  tabs.forEach((b,i)=>{
+    b.onclick=()=>tab(b.id);
+    b.onkeydown=e=>{
+      if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+      const j=(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      tabs[j].focus();tabs[j].click();
+    };
+  });
+  const settings=$('settings');
+  const ids=['from','to','type','limit','margin','block','keep'];
+  const capture=()=>Object.fromEntries(ids.map(id=>[id,$(id).value]));
+  const put=values=>{for(const id of ids)$(id).value=values[id];updateLabel()};
+  function defaults(){
+    const k=scenario.value;
+    const pins=[...board.pins.values()];
+    const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
+    const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
+    const other=k==='file'?avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin:k==='real'?'H2.17':'J2.3';
+    return {from:first,to:other,type:k==='swap'?'swap':'move',limit:k==='locked'?'1':'2',margin:'3',keep:'',block:''};
+  }
   function load(){
     const k=scenario.value;
     board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k));
-    const demo=k!=='file'&&k!=='real',real=k==='real';
-    const pins=[...board.pins.values()];
-    const avail=pins.filter(p=>!board.excluded.has(p.net));
-    const first=real?'R4.2':demo?(k==='swap'?'J2.2':'R4.2'):avail[0]?.pin||pins[0].pin;
-    const other=real?'H2.17':demo?'J2.3':avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin;
-    const opts=pins.sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true})).map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
-    $('from').innerHTML=$('to').innerHTML=opts;
-    $('from').value=first;$('to').value=other;$('type').value=k==='swap'?'swap':'move';
-    $('block').value=$('keep').value='';$('margin').value='3';$('limit').value=k==='locked'?'1':'2';
-    $('source').textContent=(demo?'教学电路  /  ':real?'官方示例  /  RA6E2  /  ':'本地文件  /  ')+board.name+'   ·   '+board.parts+' 个器件';
-    updateLabel();calculate();
+    const sorted=[...board.pins.values()].sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true}));
+    const opts=sorted.map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
+    $('from').innerHTML=$('to').innerHTML=opts;put(defaults());
+    $('projectName').textContent=k==='file'?board.name:titles[k];
+    sourceTag=k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
+    $('source').textContent=sourceTag+'   /   '+(k==='file'||k==='real'?board.name:'TM–16');
+    $('boardInfo').textContent=board.parts+' 个器件　·　'+board.nets.size+' 个网络　·　'+board.pins.size+' 个联网焊盘';
+    Drawing.all();calculate();
   }
   function updateLabel(){$('toLabel').firstElementChild.textContent=$('type').value==='swap'?'与此焊盘互换':'接入此焊盘所在网络'}
-  $('type').onchange=updateLabel;
+  function edit(which){
+    put(committed);settings.showModal();
+    if(which)$(which).focus();
+  }
+  $('type').onchange=updateLabel;$('edit').onclick=()=>edit();
+  $('setup').onsubmit=e=>{e.preventDefault();settings.close();calculate()};
+  $('reset').onclick=()=>put(defaults());
+  $('pcb').addEventListener('choosepad',e=>{
+    const {pin,end}=e.detail;edit();$(end).value=pin;$(end==='from'?'to':'from').focus();
+  });
   function calculate(){
-    $('save').disabled=false;$('save').textContent='导出报告 ↓';
-    const from=$('from').value,to=$('to').value,swap=$('type').value==='swap',a=board.pins.get(from),b=board.pins.get(to);
-    const req={mode:$('type').value,from,to,keep:list($('keep').value),noSolder:list($('block').value),maxCuts:Number($('limit').value),margin:Number($('margin').value)};
+    committed=capture();
+    const {from,to,type,limit,margin,block,keep}=committed;
+    const a=board.pins.get(from),b=board.pins.get(to),swap=type==='swap';
+    const req={mode:type,from,to,keep:list(keep),noSolder:list(block),maxCuts:Number(limit),margin:Number(margin)};
     const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
-    $('headline').textContent=swap?'互换 '+from+' 和 '+to:led?'把指示灯改接到 '+b.net:'把 '+from+' 改接到 '+b.net;
-    $('subtitle').textContent=(swap?'交换两脚所属的网络':'仅移动 '+from+'，从 '+a.net+' 接到 '+b.net)+'。其余引脚的连接必须保持原样。';
+    $('headline').textContent=swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
+    $('subtitle').textContent=swap?'仅交换这两个焊盘，其余连接保持原样。':'仅移动 '+from+'，保留其余焊盘的连接。';
+    function end(p,which,c){
+      return '<button data-end="'+which+'" style="--tone:'+c+'" title="更换焊盘"><b>'+esc(p.pin)+'</b><small>'+esc(p.net)+'</small>'+Icon('down')+'</button>';
+    }
+    $('pairBar').innerHTML=end(a,'from','var(--a)')+Icon(swap?'swap':'arrow')+end(b,'to','var(--b)');
+    $('pairBar').onclick=e=>{const el=e.target.closest('button');if(el)edit(el.dataset.end)};
+    tab('planTab');$('trace').hidden=true;openPair=null;replay=null;
+    $('dataLink').textContent='';$('pairTotal').textContent='';Drawing.all();
     try{
-      result=Rescue.plan(board,req);
-      report=Rescue.report(result);
+      result=Rescue.plan(board,req);report=Rescue.report(result);
       chosen=result.solutions[0];
       if(chosen){
-        chosen.cuts.forEach((c,i)=>c.step=i+1);
+        chosen.cuts.forEach((op,i)=>op.step=i+1);
+        chosen.wires.forEach((op,i)=>op.step=i+1);
         show('after',true);
-      }
-      else empty(result.reason);
+      }else empty(result.reason);
     }catch(e){
-      result=null;report={status:'REFUSED',reason:e.message,request:req};empty(e.message);
+      result=null;report={status:'REFUSED',reason:e.message,request:req,board:board.name,best:null};empty(e.message);
     }
+    if(scenario.value==='file'&&external)report.crossCheck=external;
+    document.querySelector('aside').scrollTop=0;
   }
-  function empty(msg){
-    chosen=null;$('diagnose').hidden=true;
+  function empty(reason){
+    chosen=null;cuts=[];wires=[];
     for(const b of modes){b.disabled=true;b.classList.remove('active')}
     $('proof').className='warn';
-    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">停止推演</span></div><h1>未给出方案</h1><p>'+esc(msg)+'</p>';
-    $('steps').innerHTML='<p>检查原版布线、目标网络及下方的限制条件。未找到候选不代表无法改接。</p>';
-    $('checks').textContent='无已验证方案。';$('method').textContent='';
-    $('note').innerHTML='<p>'+esc(board.warnings.join('。')||'只读分析，原始文件保持不变。')+'</p>';
+    $('proof').innerHTML='<div class="status"><div><strong>'+Icon('warn')+'未给出方案</strong><p>'+esc(reason)+'</p><button class="link" id="change">调整条件 '+Icon('right')+'</button></div></div>';
+    $('change').onclick=()=>edit('limit');
+    const relax=result&&+committed.limit<2;
+    $('steps').innerHTML='<p style="margin:12px 0">当前限制下未得到可核验的结果。请先确认原板布线与目标，再调整约束。</p>'+
+      (relax?'<button id="relax">最多允许 2 个断点并重算</button>':'');
+    if(relax)$('relax').onclick=()=>{put({...committed,limit:2});calculate()};
+    $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
+    $('diagnose').hidden=true;$('whyTab').disabled=true;
+    $('note').textContent=board.warnings.join('。');
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
   }
   function diagnose(){
@@ -928,58 +1431,163 @@ const Drawing=(()=>{
       cuts=which==='before'?[]:which==='cut'?c.slice(1):[...c];
       wires=which==='before'?[]:which==='wire'?w.slice(1):[...w];
     }
-    mode=which;
+    openPair=null;$('trace').hidden=true;
     const {t}=result;
-    const {vector,agree,checks}=Rescue.verify(t,cuts,wires);
+    let verified;
+    try{verified=Rescue.verify(t,cuts,wires)}
+    catch(e){
+      report.replay={mode:which,ok:false,error:e.message};delete report.observation;
+      empty('当前回放无法复核 · '+e.message);return;
+    }
+    const {vector,agree,checks}=verified;
+    replay=vector;
     const fail=vector.pairs.filter(p=>!p.ok),n=vector.pairs.length,ok=!fail.length&&agree;
     const detail=fail[0];
-    const why=!agree?'两种算法结论不同，请人工复核。':ok?'所选网络的全部焊盘对符合改接目标。':detail.a+' 和 '+detail.b+(detail.is?' 意外连通。':' 应通却断开。');
-    for(const b of modes){b.disabled=false;b.classList.toggle('active',which===b.dataset.mode)}
+    const why=!agree?'两种算法有分歧，停止采信。':ok?'全部焊盘对符合目标连接。':detail.a+' 和 '+detail.b+(detail.is?' 意外连通。':' 应通却断开。');
+    for(const b of modes){b.disabled=false;b.classList.toggle('active',which===b.dataset.mode);b.setAttribute('aria-pressed',String(which===b.dataset.mode))}
     $('proof').className=ok?'':'warn';
-    $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">'+(ok?'符合目标':!agree?'需人工复核':which==='before'?'尚未改接':fail.length+' 对不符')+'</span></div>'+
-      '<div class="total"><div><b>'+(n-fail.length)+'</b><span> / '+n+'</span></div><small>符合目标的焊盘对</small></div>'+
-      '<div class="meter">'+[...vector.pairs].sort((a,b)=>b.ok-a.ok).map(p=>'<i class="'+(p.ok?'':'fail')+'"></i>').join('')+'</div><p>'+esc(why)+'</p>';
+    const score=n-fail.length;
+    const dial='<div class="dial" aria-label="'+score+' / '+n+' 对符合"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="#353f45" stroke-width="4"/><circle cx="32" cy="32" r="28" fill="none" pathLength="100" stroke="currentColor" stroke-width="4" stroke-dasharray="'+score/n*100+' 100" stroke-linecap="round"/></svg><b>'+score+'</b><small>/ '+n+' 对</small></div>';
+    $('proof').innerHTML='<div class="status">'+dial+'<div><strong>'+Icon(ok?'pass':'warn')+(ok?'连接复核通过':!agree?'需人工复核':which==='before'?'原板 · 尚未改接':fail.length+' 对连接不符')+'</strong><p>'+esc(why)+'</p>'+
+      (detail?'<button class="link" id="inspect">查看'+(detail.is?'误连路径':'断开位置')+Icon('right')+'</button>':'')+'</div></div>';
+    if(detail)$('inspect').onclick=()=>{tab('checkTab');inspect(vector.pairs.indexOf(detail))};
     function item(op,index,wire){
       const on=(wire?wires:cuts).includes(op);
-      const head=wire?op.a+' ↔ '+op.b:op.id+' · '+(op.l===1?'顶层':'底层');
+      const head=wire?op.a+' ↔ '+op.b:op.id;
       const body=wire?'直线跨度 '+op.span.toFixed(2)+' mm'+(op.fine?' · 含窄焊盘':''):'('+op.c.map(x=>x.toFixed(1)).join(', ')+') mil';
-      return '<div class="step"><i class="'+(wire?'w':'')+'">'+(wire?'W':'×')+(index+1)+'</i><span><b>'+esc(head)+'</b><small>'+esc(body)+'</small></span><button data-index="'+index+'" data-wire="'+(+wire)+'" class="'+(on?'':'off')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'">'+(on?'跳过':'恢复')+'</button></div>';
+      const k=(wire?'W':'×')+(index+1);
+      return '<div class="step '+(on?'':'off')+'" data-index="'+index+'" data-wire="'+(+wire)+'"><span class="mark" style="color:var(--'+(wire?'wire':'bad')+')">'+k+'</span>'+
+        '<button class="stepMain" title="定位 '+esc(head)+'"><b>'+(wire?'跨接':'断开')+' &nbsp;<code>'+esc(head)+'</code></b><small>'+(op.l===1?'顶层':'底层')+' · '+esc(body)+'</small></button>'+
+        '<button class="toggle" role="switch" aria-checked="'+on+'" title="'+(on?'跳过此步':'恢复此步')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'"></button></div>';
     }
-    $('steps').innerHTML='<div class="row"><h2>推演步骤</h2><small>'+cuts.length+' 处断开 · '+wires.length+' 处跨接</small></div>'+chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
-    $('note').innerHTML='<p><b>'+result.stats.tried+'</b> 组断点组合 · <b>'+result.solutions.length+'</b> 组矢量可行解</p><p>'+(agree?'矢量与 1 / 0.5 mil 栅格结论一致':'栅格与矢量存在分歧')+'</p>';
-    $('checks').innerHTML=[...vector.pairs].sort((a,b)=>a.ok-b.ok).map(p=>'<div class="pair '+(p.ok?'':'bad')+'"><b>'+esc(p.a)+'</b>↔<b>'+esc(p.b)+'</b><span>'+(p.ok?'✓ ':'✕ ')+(p.want?'应通':'应断')+' · '+(p.is?'已通':'已断')+'</span></div>').join('');
-    $('method').textContent='当前状态 / '+(board.warnings.length?'未计覆铜与装配空间':'设计文件连通性');
+    $('steps').innerHTML=chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
+    $('note').innerHTML='<div class="stamp">'+Icon(agree?'pass':'warn')+(agree?'矢量与两种栅格结果一致':'矢量和栅格结果不同')+'</div>'+
+      '<p>已检查 '+result.stats.tried+' 组断点组合，找到 '+result.solutions.length+' 组矢量可行解。</p>'+
+      '<p>点击步骤定位，关闭右侧开关模拟遗漏。</p>'+
+      (board.warnings.length?'<p>未模拟相邻铺铜与装配空间。</p>':'');
+    $('pairTotal').textContent=n;
+    $('method').textContent='点选任一对，查看导通路径或两侧铜岛。';
+    $('checks').innerHTML=vector.pairs.map((p,i)=>({...p,i})).sort((a,b)=>a.ok-b.ok).map(p=>'<button data-pair="'+p.i+'" class="pair '+(p.ok?'':'bad')+'" aria-pressed="false"><code>'+esc(p.a)+' ↔ '+esc(p.b)+'</code><small>'+(p.ok?'✓ ':'× ')+(p.want?'应通':'应断')+' · '+(p.is?'已通':'已断')+'</small></button>').join('');
     Drawing.draw(board,t,vector,cuts,wires,fit);
-    report.replay={mode,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
-    diagnose();
+    delete report.evidence;
+    report.replay={mode:which,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
+    $('whyTab').disabled=!agree;$('diagnose').hidden=!agree;
+    if(agree)diagnose();else{delete report.observation;tab('planTab')}
   }
+  function inspect(i){
+    const p=replay.pairs[i];
+    if(openPair===i){clearTrace();return}
+    const r=Evidence.inspect(replay,wires,p.a,p.b);
+    report.evidence=r;openPair=i;
+    const path=r.path?.map(x=>x.kind==='JUMPER'?'W'+wires[x.wire].step:x.pin||x.id).join(' → ');
+    const text=r.connected?'导通路径 · '+p.a+' ↔ '+p.b:'铜岛分离 · '+p.a+' / '+p.b;
+    const detail=path||r.sides.map(s=>s.filter(x=>x.pin).map(x=>x.pin).join('、')).join('　　 / 　　');
+    $('trace').hidden=false;
+    $('trace').innerHTML='<div class="row"><strong>'+esc(text)+'</strong><button class="icon" aria-label="取消追踪">'+Icon('x')+'</button></div><p>'+esc(detail)+'</p>';
+    $('trace').querySelector('button').onclick=clearTrace;
+    for(const b of $('checks').children)b.setAttribute('aria-pressed',String(+b.dataset.pair===i));
+    Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,true,r);
+    if(matchMedia('(max-width:850px)').matches)$('stage').scrollIntoView({block:'center'});
+  }
+  function clearTrace(){
+    if(openPair==null)return;
+    openPair=null;delete report.evidence;$('trace').hidden=true;
+    for(const b of $('checks').children)b.setAttribute('aria-pressed','false');
+    Drawing.draw(board,result.t,replay,cuts,wires,false);
+  }
+  $('pcb').addEventListener('clearpath',clearTrace);
+  $('checks').onclick=e=>{const b=e.target.closest('button');if(b)inspect(+b.dataset.pair)};
   $('steps').onclick=e=>{
-    const b=e.target.closest('button');if(!b||!chosen)return;
-    const isW=+b.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+b.dataset.index];
+    const el=e.target.closest('button'),row=el?.closest('.step');if(!row||!chosen)return;
+    const isW=+row.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+row.dataset.index];
+    if(el.classList.contains('stepMain')){
+      clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
+      const pos=isW?Geo.mix(board.pins.get(op.a).center,board.pins.get(op.b).center,.5):op.c;
+      Drawing.focus(pos,isW?1.4:2.65);return;
+    }
     const j=arr.indexOf(op);if(j===-1)arr.push(op);else arr.splice(j,1);
     cuts.sort((a,b)=>chosen.cuts.indexOf(a)-chosen.cuts.indexOf(b));
     wires.sort((a,b)=>chosen.wires.indexOf(a)-chosen.wires.indexOf(b));
     show('custom');
   };
   modes.forEach(b=>b.onclick=()=>show(b.dataset.mode));
-  scenario.onchange=load;$('reset').onclick=load;
-  $('setup').oninput=()=>{$('save').disabled=true;$('save').textContent='请先重新计算'};
-  $('setup').onsubmit=e=>{e.preventDefault();calculate()};
-  $('open').onclick=()=>input.click();
-  input.onchange=async()=>{
-    try{
-      const fs=[...input.files],boards=fs.filter(f=>/\.epcb2$/i.test(f.name)),ix=fs.filter(f=>/\.eprj3$/i.test(f.name));
-      if(boards.length!==1||ix.length>1)throw Error('请选择一张 pcb/*.epcb2，可附带一份 .eprj3 索引。');
-      fileBoard=BoardFile.parse(await boards[0].text(),ix.length?await ix[0].text():null);
-      if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
-      scenario.value='file';load();
-    }catch(e){alert('未导入文件。'+e.message+'。保留上一个案例。')}
-    input.value='';
+  scenario.onchange=load;
+  $('help').onclick=()=>$('guide').showModal();
+  document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+  const kinds=[['.epcb2','PCB 源文件 · 必选'],['.eprj3','工程索引 · 可选']];
+  $('files').innerHTML=kinds.map(([ext,label],i)=>'<label>'+label+' '+ext+'<input type="file" id="pick'+i+'" accept="'+ext+'"></label>').join('');
+  const importer=$('importer');
+  $('open').onclick=()=>{
+    $('fileError').textContent='';
+    kinds.forEach((_,i)=>$('pick'+i).value='');
+    importer.showModal();
+  };
+  async function read(files){
+    const given=files.filter(Boolean),byExt=new Map();
+    for(const f of given){
+      if(f.size>48000000)throw Error('单文件上限为 48 MB');
+      const ext=kinds.find(([ext])=>f.name.toLowerCase().endsWith(ext))?.[0];
+      if(!ext||byExt.has(ext))throw Error('文件类型不支持，或选择了重复类型。');
+      byExt.set(ext,await f.text());
+    }
+    if(!byExt.has('.epcb2'))throw Error('请先提供一张 pcb/*.epcb2。');
+    const b=BoardFile.parse(byExt.get('.epcb2'),byExt.get('.eprj3'));
+    const audit=null;
+    fileBoard=b;external=audit;
+    if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
+    scenario.value='file';importer.close();load();edit('from');
+  }
+  async function attempt(files){
+    $('importGo').disabled=true;
+    try{await read(files)}
+    catch(e){
+      $('fileError').textContent='导入停止 · '+e.message;
+      if(!importer.open)importer.showModal();
+    }finally{$('importGo').disabled=false}
+  }
+  $('importGo').onclick=()=>attempt(kinds.map((_,i)=>$('pick'+i).files[0]));
+  document.addEventListener('dragover',e=>{e.preventDefault();$('ghost').hidden=false});
+  document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('ghost').hidden=true});
+  document.addEventListener('drop',e=>{e.preventDefault();$('ghost').hidden=true;if(!document.querySelector('dialog[open]'))attempt([...e.dataTransfer.files])});
+  const download=(data,type,ext)=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));
+    a.download='TraceMend-'+String(board.name).replace(/[^a-zA-Z0-9_.一-龥-]/g,'_')+'.'+ext;
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('exporter').close();
   };
   $('save').onclick=()=>{
-    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-    a.download='TraceMend-'+(report.board||'check')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+    $('exportDetail').textContent=sourceTag+' · '+board.name+' · '+(report.replay?.ok?'符合目标':report.replay?'当前状态需复核':'尚无方案');
+    $('exporter').showModal();
   };
+  $('json').onclick=()=>download(JSON.stringify(report,null,2),'application/json','json');
+  $('svgOut').onclick=()=>download(Drawing.snapshot(),'image/svg+xml','svg');
+  function sheet(){
+    const r=report.replay,rows=r?.pairs||[];
+    const items=cuts.map(c=>'断开 '+c.id+' · '+(c.l===1?'顶':'底')+'层 ('+c.c.map(x=>x.toFixed(2)).join(', ')+') mil').concat(
+      wires.map(w=>'跨接 '+w.a+' ↔ '+w.b+' · 直线跨度 '+w.span.toFixed(2)+' mm'+(w.fine?' · 含窄焊盘':'')));
+    const title=report.status!=='MODEL_MATCH'?'未给出方案':r?.ok?'连接符合目标':'当前状态需复核';
+    const description=r?.error||report.reason||('符合目标 '+rows.filter(p=>p.ok).length+' / '+rows.length+' 对'+(r?.agree?' · 通过三组计算复核':' · 算法结论有分歧'));
+    const head='TraceMend　改接复核单 · '+title;
+    $('sheet').innerHTML='<h1>'+esc(head)+'</h1><p>'+esc(sourceTag+' · '+board.name+'　'+$('headline').textContent+'　'+$('layerName').textContent)+'</p>'+
+      '<p>'+esc(description)+'</p>'+Drawing.snapshot()+'<h2>当前启用的步骤</h2>'+
+      (items.length?items.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p>未启用改接步骤。</p>')+
+      (rows.length?'<h2>焊盘关系</h2><table><tr><th>焊盘 A</th><th>焊盘 B</th><th>目标</th><th>推演</th><th>结论</th></tr>'+
+        [...rows].sort((a,b)=>a.ok-b.ok).map(p=>'<tr><td>'+esc(p.a)+'</td><td>'+esc(p.b)+'</td><td>'+(p.want?'通':'断')+'</td><td>'+(p.is?'通':'断')+'</td><td>'+(p.ok?'符合':'不符')+'</td></tr>').join('')+'</table>':'')+
+      '<h2>适用边界</h2><p>顶视投影，仅计算所选网络的理想铜路。未验证相邻覆铜、阻焊、装配、电气与工艺条件。不可按图直接操作。</p>';
+  }
+  $('print').onclick=()=>{$('exporter').close();sheet();window.print()};
+  window.addEventListener('beforeprint',sheet);
+  document.addEventListener('keydown',e=>{
+    if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+    if(['1','2','3','4'].includes(e.key))modes[+e.key-1].click();
+    if(e.key==='0')Drawing.reset();
+    if(e.key.toLowerCase()==='f')$('expand').click();
+    if(e.key==='?')$('help').click();
+    if(e.key==='Escape'){
+      if(!$('pinPopup').hidden)Drawing.closePin();
+      else if(openPair!=null)clearTrace();
+      else document.body.classList.remove('focus');
+    }
+  });
   if(official)scenario.value='real';
   load();
 })();

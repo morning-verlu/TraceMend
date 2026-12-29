@@ -1,117 +1,289 @@
-// Top view in board coordinates. The bottom side is projected, not mirrored.
+// All source coordinates use mil, Y up. The reverse side is an overlay in top view.
 const Drawing=(()=>{
-  const svg=document.querySelector('#pcb'),$=id=>document.getElementById(id);
-  let rect,scale=1,offset=[0,0],drag;
+  'use strict';
+  const $=id=>document.getElementById(id),svg=$('pcb'),tip=$('tip');
   const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-  const top=p=>[p[0],-p[1]];
-  function view(){
-    if(!rect)return;
-    const [x,y,w,h]=rect,dx=w/scale,dy=h/scale;
-    svg.setAttribute('viewBox',[x+w/2-dx/2+offset[0],y+h/2-dy/2+offset[1],dx,dy].join(' '));
-    $('zoom').textContent=Math.round(scale*100)+'%';
-  }
-  function reset(){scale=1;offset=[0,0];view()}
-  function zoom(k){scale=Math.max(0.6,Math.min(12,scale*k));view()}
-  $('zoom').onclick=reset;$('minus').onclick=()=>zoom(0.8);$('plus').onclick=()=>zoom(1.25);
-  svg.onpointerdown=e=>{svg.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,...offset]};
-  svg.onpointerup=svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
-  svg.onpointermove=e=>{
-    if(!drag)return;
-    const s=svg.getScreenCTM().a;
-    offset=[drag[2]+(drag[0]-e.clientX)/s,drag[3]+(drag[1]-e.clientY)/s];view();
-  };
-  function text(x,y,s,size,fill='#f5f2e6',anchor='middle'){
-    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="600" fill="'+fill+'" stroke="#132c2b" stroke-width="'+size*.23+'" stroke-linejoin="round" paint-order="stroke">'+esc(s)+'</text>';
+  const xy=([x,y])=>[x,-y],aqua='#42e3db',gold='#ffc05c',purple='#c3a4ff',red='#ff7b6b';
+  let layers=3,frame,scale=1,pan=[0,0],drag,state,selected=null;
+  const defs=`<defs>
+    <linearGradient id="solder" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#255548"/><stop offset=".55" stop-color="#1a433b"/><stop offset="1" stop-color="#12352f"/>
+    </linearGradient>
+    <linearGradient id="chip" x2=".85" y2=".5"><stop stop-color="#333c40"/><stop offset=".6" stop-color="#1d2528"/><stop offset="1" stop-color="#131a1c"/></linearGradient>
+    <linearGradient id="pad" x2=".3" y2="1"><stop stop-color="#f0dba5"/><stop offset=".38" stop-color="#ccad70"/><stop offset=".97" stop-color="#9f8051"/></linearGradient>
+    <linearGradient id="tin" x2="0" y2="1"><stop stop-color="#b3b9ae"/><stop offset=".48" stop-color="#e4e3ce"/><stop offset="1" stop-color="#828f88"/></linearGradient>
+    <pattern id="grain" patternUnits="userSpaceOnUse" width="5" height="5"><path d="M0 0h1M3 2h1" stroke="#caebe1" stroke-opacity=".11" stroke-width="1.3"/></pattern>
+  </defs>`;
+  function rect(x,y,w,h,fill,r=0,stroke='none',sw=1){
+    return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+fill+'" rx="'+r+'" stroke="'+stroke+'" stroke-width="'+sw+'"/>';
   }
   function dot([x,y],r,fill,stroke='none',w=0){
     return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+w+'"/>';
   }
-  const colors=['#ffc46a','#52ded9'],wire='#dab7ff',coral='#ff7b64';
-  function shape(s,color){
-    const path=s.pts.map(p=>top(p).map(v=>+v.toFixed(3)).join(',')).join(' ');
-    const dash=s.l===2&&s.kind!=='PAD'?' stroke-dasharray="14 7"':'';
-    const title='<title>'+esc([s.pin||s.id,s.net,s.l===2?'底面':s.l===3?'通孔':'顶面'].join(' · '))+'</title>';
-    const body=s.pts.length===1||s.pts.length===2&&Geo.dist(...s.pts)===0?dot(top(s.pts[0]),s.r,color):
-      s.filled?'<polygon points="'+path+'" fill="'+color+'"/>':
-      '<polyline points="'+path+'" stroke="'+color+'" stroke-width="'+(s.r*2)+'" fill="none" stroke-linecap="round" stroke-linejoin="round"'+dash+'/>';
-    return '<g>'+title+body+((s.l===3&&s.center)||s.kind==='VIA'?dot(top(s.center||s.pts[0]),s.kind==='VIA'?s.r*.52:Math.min(s.w,s.h)*.24,'#0d2421'):'')+'</g>';
+  function line(d,c,w,extra=''){
+    return '<path d="'+d+'" stroke="'+c+'" stroke-linecap="round" stroke-linejoin="round" stroke-width="'+w+'" fill="none" '+extra+'/>';
   }
-  function draw(board,t,replay,cuts,wires,fit){
-    const active=t?.atoms||board.atoms,full=board.uuid?.startsWith('demo-');
-    const frame=full?board.atoms:active;
-    const minX=Math.min(...frame.map(s=>s.box[0])),minY=-Math.max(...frame.map(s=>s.box[3]));
-    const maxX=Math.max(...frame.map(s=>s.box[2])),maxY=-Math.min(...frame.map(s=>s.box[1]));
-    const w=maxX-minX,h=maxY-minY,u=Math.max(w/1400,h/800,0.17);
-    rect=[minX-105*u,minY-105*u,w+210*u,h+210*u];
-    let s='<defs><linearGradient id="brd" x2=".6" y2="1"><stop stop-color="#225048"/><stop offset="1" stop-color="#153832"/></linearGradient></defs>';
-    if(full){
-      s+='<rect x="-27" y="-775" width="1430" height="777" rx="36" fill="url(#brd)" stroke="#709a81" stroke-width="3"/>';
-      for(const c of [[24,-723],[24,-50],[1353,-723],[1353,-43]])s+=dot(c,23,'#0b2924','#9d9c75',7);
-      s+='<rect x="205" y="-626" width="230" height="442" rx="10" fill="#182225" stroke="#54716c" stroke-width="3"/>';
-      s+=dot([233,-592],11,'#3b4a4b')+text(320,-413,'U1',33)+text(320,-370,'TM16',22,'#a4b6ae');
-      for(const [a,x,y] of [['R4',907,685],['D1',1095,685],['C1',634,680],['C2',598,83]]){
-        s+='<rect x="'+(x-34)+'" y="'+(-y-19)+'" width="68" height="38" fill="'+(a==='D1'?'#d9b04d':'#162121')+'"/>';
-        s+=text(x,-y-39,a,23,'#abc7bc');
-      }
-      s+=text(1090,-62,'TM–16  /  REV A',24,'#a3c5b2');
-      s+=text(98,-659,'J1',22,'#a3c5b2')+text(1330,-640,'J2',22,'#a3c5b2');
+  function label(x,y,v,size,color='#f1f6f3',anchor='middle'){
+    return '<text x="'+x+'" y="'+y+'" font-size="'+size+'" text-anchor="'+anchor+'" font-weight="600" fill="'+color+'">'+esc(v)+'</text>';
+  }
+  function example(){
+    let s='';
+    for(let n=5;n>=1;n--)s+=rect(-27,-775+2*n,1430,777,'#0c221e',40,'#1a342d',3);
+    s+=rect(-27,-775,1430,777,'url(#solder)',40,'#55816b',3)+rect(-27,-775,1430,777,'url(#grain)',40);
+    s+=rect(-16,-764,1408,755,'none',33,'#85ad962e',2);
+    for(const [x,y] of [[24,-723],[24,-50],[1353,-723],[1246,-50]]){
+      s+=dot([x,y],29,'none','#cfe1c477',2)+dot([x,y],23,'#101b19','url(#pad)',7)+dot([x,y],17,'#0f1618');
     }
-    const selected=new Set(active);
+    const silk='#b8d1bc';
+    s+=label(106,-713,'TM–16',30,silk,'start')+label(109,-677,'REV  A',18,silk,'start');
+    s+=label(313,-664,'U1',22,silk)+label(111,-609,'J1',22,silk)+label(1330,-631,'J2',22,silk);
+    s+=rect(8,-693,80,575,'none',9,silk,2);
+    s+=rect(1290,-618,80,575,'none',9,silk,2);
+    s+=rect(195,-630,250,451,'none',8,silk,2);
+    s+=dot([186,-612],7,silk);
+    for(const [ref,x,y] of [['R4',907,685],['D1',1095,685],['C1',634,680],['C2',598,83]]){
+      s+=label(x,-y-43,ref,21,silk)+rect(x-67,-y-30,134,60,'none',6,'#abc4aa',2);
+    }
+    s+=label(1169,-59,'SIGNAL LAB',21,'#a8c3ad','end');
+    for(let j=0;j<3;j++)s+=line('M'+(932+j*22)+' -72l-12 14',silk,7);
+    return s;
+  }
+  function packages(){
+    let s=rect(210,-615,230,446,'#08131488',12);
+    for(let j=0;j<8;j++)for(const x of [162,421])
+      s+=rect(x,-586+j*50,56,12,'url(#tin)',1)+rect(x+20,-586+j*50,6,12,'#5e6765');
+    s+=rect(206,-623,228,436,'url(#chip)',9,'#101a1c',4);
+    s+=rect(211,-618,218,425,'none',8,'#434e4f',2);
+    s+=dot([241,-588],11,'#171d22','#4d595c',2)+dot([320,-622],17,'#30413e');
+    s+=label(320,-425,'TM16',37,'#a5aeab')+label(320,-380,'QF · 08',23,'#758580');
+    for(const [x,y,n] of [[907,685,'102'],[1095,685,'LED'],[634,680,''],[598,83,'']]){
+      s+=rect(x-36,-y-17,79,43,'#0004',4)+rect(x-41,-y-20,82,40,'url(#tin)',4);
+      s+=rect(x-28,-y-20,56,40,n==='LED'?'#f3d992':n?'#172125':'#af8159',3);
+      if(n==='LED')s+=rect(x-17,-y-12,26,24,'#f4b13a',3)+rect(x+18,-y-20,6,40,'#586c46');
+      else if(n)s+=label(x,-y+6,n,17,'#c4cdc3');
+    }
+    return s;
+  }
+  function shape(p,c,quiet=false){
+    if(!(p.l&layers))return '';
+    const path=p.pts.map(k=>xy(k).map(v=>+v.toFixed(3)).join(',')).join(' ');
+    const dash=p.l===2&&p.kind!=='PAD'&&layers===3?'stroke-dasharray="20 19"':'';
+    const pin=p.kind==='PAD'&&p.pin&&p.net;
+    const hole=p.l===3&&(p.kind==='PAD'||p.kind==='VIA');
+    const point=p.pts.length===1||(p.pts.length===2&&Geo.dist(...p.pts)===0);
+    const body=point?dot(xy(p.pts[0]),p.r,c):
+      p.filled?'<polygon points="'+path+'" fill="'+c+'"/>':line('M'+path,c,p.r*2,dash);
+    const center=hole?xy(p.center||p.pts[0]):null;
+    const content=body+(hole?dot(center,p.kind==='VIA'?p.r*.52:Math.min(p.w,p.h)*.248,'#10201e','#1d282766',1):'');
+    const name=p.pin||p.id;
+    return '<g '+(pin?'data-pin="'+esc(p.pin)+'" tabindex="0" role="button" aria-label="查看焊盘 '+esc(p.pin)+'" ':'')+
+      'data-tip="'+esc([name,p.net,p.l===2?'底层':p.l===3?'通孔':'顶层'].filter(Boolean).join(' · '))+'"'+(quiet?' opacity=".27"':'')+'>'+content+'</g>';
+  }
+  function bounds(ps){
+    const box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const p of ps){
+      box[0]=Math.min(box[0],p.box[0]);box[1]=Math.min(box[1],-p.box[3]);
+      box[2]=Math.max(box[2],p.box[2]);box[3]=Math.max(box[3],-p.box[1]);
+    }
+    return box;
+  }
+  function view(){
+    if(!frame)return;
+    const [x,y,w,h]=frame,dx=w/scale,dy=h/scale;
+    svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
+    $('zoom').textContent=Math.round(scale*100)+'%';
+  }
+  function reset(){scale=1;pan=[0,0];view()}
+  function focus(center,zoom){
+    const [x,y,w,h]=frame;
+    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=zoom;view();
+  }
+  function zoom(k,c){
+    const prev=scale;scale=Math.min(16,Math.max(.55,k*prev));
+    if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
+    view();
+  }
+  function render(fit){
+    const {board,t,replay,cuts,wires,evidence}=state;
+    const demo=board.uuid?.startsWith('demo-'),active=t?.atoms||board.atoms;
+    const [x0,y0,x1,y1]=demo?[-27,-775,1403,2]:bounds(active);
+    const w=x1-x0,h=y1-y0,u=Math.max(w/1400,h/800,.17);
+    const padX=demo?98:178,padY=demo?78:130;
+    frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
+    const selectedSet=new Set(t?.atoms||[]),colors=[gold,aqua];
+    const canvas=svg.getBoundingClientRect();
+    const k=1/Math.max(.02,Math.min(canvas.width/frame[2],canvas.height/frame[3]));
+    const fs=Math.max(20*u,Math.min(39*u,12*k));
+    let s=defs+'<g font-family="SFMono-Regular, Menlo, Consolas, monospace">';
+    if(demo)s+=example();
+    let bg='',pads='';
     for(const p of board.atoms){
-      if(t&&selected.has(p))continue;
-      if(p.box[2]<rect[0]||p.box[0]>rect[0]+rect[2]||-p.box[1]<rect[1]||-p.box[3]>rect[1]+rect[3])continue;
-      s+=shape(p,p.kind==='PAD'?(full?'#ac9f72':'#686f58'):p.kind==='VIA'?'#587968':full?'#578171':'#38534c');
+      if(selectedSet.has(p))continue;
+      if(p.box[2]<frame[0]-w||p.box[0]>frame[0]+frame[2]+w||-p.box[1]<frame[1]-h||-p.box[3]>frame[1]+frame[3]+h)continue;
+      if(p.kind==='PAD')pads+=shape(p,demo?'url(#pad)':'#706952',!!evidence);
+      else bg+=shape(p,p.kind==='VIA'?'#80a48b':demo?(p.l===2?'#3b7669':'#518879'):'#334c47',!!evidence);
     }
+    s+=bg+pads;
+    if(demo&&layers&1)s+='<g pointer-events="none" opacity="'+(evidence?.connected ? .45 : 1)+'">'+packages()+'</g>';
     if(t){
       const {pieces,root,at}=replay;
-      const color=new Map();
+      const path=evidence?.path||[],mark=new Set(path.filter(p=>p.kind!=='JUMPER').map(p=>p.index));
+      const wireSet=new Set(path.filter(p=>p.kind==='JUMPER').map(p=>p.wire));
+      const left=new Set(evidence?.sides?.[0].map(p=>p.index)),right=new Set(evidence?.sides?.[1].map(p=>p.index));
+      const names=new Map();
       for(const p of t.pins){
-        const group=at.get(p.pin),n=t.target.get(p.pin);
-        if(!color.has(group))color.set(group,n);else if(color.get(group)!==n)color.set(group,null);
+        const g=at.get(p.pin),n=t.target.get(p.pin);
+        if(!names.has(g))names.set(g,n);else if(names.get(g)!==n)names.set(g,null);
       }
-      pieces.forEach((p,i)=>{
-        const group=root(i);
-        const name=color.has(group)?color.get(group):p.net;
-        const hue=(!cuts.length&&!wires.length)?colors[t.nets.indexOf(p.net)]:name?colors[t.nets.indexOf(name)]:coral;
-        s+=shape(p,hue);
+      const paint=(p,i)=>{
+        const g=root(i),name=names.has(g)?names.get(g):p.net;
+        let hue=cuts.length+wires.length===0?colors[t.nets.indexOf(p.net)]:name?colors[t.nets.indexOf(name)]:red;
+        if(evidence){
+          if(mark.has(i))hue=red;
+          else if(left.has(i))hue=gold;
+          else if(right.has(i))hue=aqua;
+        }
+        const faint=evidence&&!(mark.has(i)||left.has(i)||right.has(i));
+        return shape(p,hue,faint);
+      };
+      for(const pass of [0,1,2])pieces.forEach((p,i)=>{
+        if((p.kind==='PAD'?2:p.kind==='VIA'?1:0)===pass)s+=paint(p,i);
       });
+      let overlay='';
+      const badges=[];
+      function badge(x,y,txt,color,position=1){
+        const W=(.61*txt.length+1.12)*fs,H=1.65*fs;
+        let cx=x,cy=y;
+        for(let j=0;j<10;j++){
+          if(!badges.some(b=>Math.abs(cx-b.x)<(W+b.w)/2+3*u&&Math.abs(cy-b.y)<H+3*u))break;
+          cy+=position*(H+5*u);
+          if(cy>frame[1]+frame[3]-H/2||cy<frame[1]+H/2){cy=y;position*=-1}
+        }
+        badges.push({x:cx,y:cy,w:W});
+        return rect(cx-W/2,cy-H/2,W,H,'#0d1b1dee',.4*fs,color,1.25*u)+label(cx,cy+fs*.34,txt,fs,color);
+      }
       for(const [i,c] of cuts.entries()){
-        const [x,y]=top(c.c),r=19*u;
-        s+=dot([x,y],r*1.55,'#112725',coral,3*u)+'<path d="M'+(x-r*.64)+' '+(y-r*.64)+' l'+(r*1.28)+' '+(r*1.28)+'m0 '+(-r*1.28)+'l'+(-r*1.28)+' '+(r*1.28)+'" stroke="'+coral+'" stroke-width="'+6*u+'" stroke-linecap="round"/>';
-        s+=text(x+39*u,y+31*u,'×'+(c.step||i+1),27*u,coral,'start');
+        if(!(c.l&layers))continue;
+        const [x,y]=xy(c.c),r=fs*.58;
+        overlay+=dot([x,y],r*1.43,'#371f22',red,2.6*u)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
+        const off=(i%2===0&&cuts.length>1?-1:1)*fs*2.46;
+        overlay+=badge(x+off,y,'×'+(c.step||i+1),red);
       }
       for(const [i,j] of wires.entries()){
-        const a=top(board.pins.get(j.a).center),b=top(board.pins.get(j.b).center);
-        const dx=b[0]-a[0],dy=b[1]-a[1],d=Geo.dist(a,b),v=(i%2?1:-1)*Math.min(d*.19,u*146);
-        const mid=[(a[0]+b[0])/2-v*dy/(d||1),(a[1]+b[1])/2+v*dx/(d||1)];
-        const path='M'+a+' Q'+mid+' '+b;
-        for(const [c,sw] of [['#112927',19],[wire,9]])s+='<path d="'+path+'" stroke="'+c+'" stroke-linecap="round" stroke-width="'+sw*u+'" fill="none"/>';
-        for(const pt of [a,b])s+=dot(pt,12*u,wire,'#412e56',4*u);
+        if(!(j.l&layers))continue;
+        const a=xy(board.pins.get(j.a).center),b=xy(board.pins.get(j.b).center);
+        const dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,v=(i%2?1:-1)*Math.min(d*.27,u*174);
+        const mid=[(a[0]+b[0])/2-v*dy/d,(a[1]+b[1])/2+v*dx/d];
+        const curve='M'+a+' Q'+mid+' '+b,highlight=!evidence?.connected||wireSet.has(i);
+        s+='<g pointer-events="none" opacity="'+(highlight?1:.18)+'">'+line(curve,'#151527bf',fs*.75)+line(curve,'#9768e8',fs*.435)+line(curve,'#d9c5ff',fs*.22);
+        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',3*u)+dot(p,fs*.17,'#fff');
+        s+='</g>';
+        overlay+=badge((a[0]+b[0]+2*mid[0])/4,(a[1]+b[1]+2*mid[1])/4,'W'+j.step,purple);
       }
-      const used=[];
-      for(const p of t.pins){
-        const [x,y]=top(p.center),d=Math.max(31*u,Math.max(p.w,p.h)/2+10*u);
-        const edge=!full&&p.l===3&&(y-minY<h*.22||maxY-y<h*.22);
-        if(edge){
-          const ty=y+(y-minY<h*.22?-1:1)*(d+13*u)+8*u;
-          s+=text(x,ty,p.pin,28*u);
-          continue;
+      const showPins=t.pins.filter(p=>p.l&layers);
+      for(const p of showPins){
+        const [x,y]=xy(p.center);
+        const major=p.pin===t.q.from||p.pin===t.q.to||p.pin===evidence?.a||p.pin===evidence?.b;
+        if(showPins.length>10&&!major)continue;
+        const far=Math.max((p.w+p.h)*.25+fs*1.26,fs*1.72);
+        const side=x<x0+.45*w?1:-1;
+        let tx=x+side*(far+fs*1.27),ty=y-fs*1.28;
+        if(demo){
+          if(p.ref==='U1'){ty=y-fs*1.12;tx=x+fs*2.82}
+          if(p.ref==='R4'){ty=y;tx=x-far-fs*1.64}
+          if(p.ref==='J2'){ty=y-fs*1.28;tx=x-fs*3.02}
+        }else if(p.l===3&&(y<y0+.23*h||y>y1-.23*h)){
+          tx=x;ty=y+(y<y0+.23*h?-1:1)*far;
         }
-        const right=(x-minX)<w*.55||p.ref==='R4';
-        let tx=x+(right?1:-1)*(d+7*u),ty=y+(p.ref==='R4'?48:9)*u;
-        if(full&&p.ref!=='R4')ty-=24*u;
-        if(full&&p.ref==='R4'){tx=x-42*u;ty=y+8*u}
-        const anchor=full&&p.ref==='R4'?'end':right?'start':'end';
-        while(used.some(q=>Math.abs(tx-q[0])<120*u&&Math.abs(ty-q[1])<33*u))ty+=35*u;
-        used.push([tx,ty]);
-        if(Math.abs(ty-y)>22*u)s+='<path d="M'+x+' '+y+' L'+tx+' '+(ty-8*u)+'" stroke="#dadbc5" stroke-width="'+1.5*u+'"/>';
-        s+=text(tx,ty,p.pin,29*u,'#f5fff9',anchor);
+        const lift=ty<y?-1:1;
+        const tag=badge(tx,ty,p.pin,major?'#ffffff':'#c1dbd6',lift);
+        const end=badges.at(-1);
+        overlay+=line('M'+x+' '+y+'L'+end.x+' '+end.y,'#d0ece69c',1.5*u)+tag;
       }
+      s+='<g pointer-events="none">'+overlay+'</g>';
     }
-    svg.innerHTML='<g font-family="ui-monospace,Consolas,monospace">'+s+'</g>';
+    if(selected&&board.pins.has(selected)){
+      const p=board.pins.get(selected);
+      s+=dot(xy(p.center),Math.max(p.w,p.h)/2+10*u,'none','#fff',3*u);
+    }
+    svg.innerHTML=s+'</g>';
     if(fit)reset();else view();
     $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
-      '<span style="color:'+coral+'">⊗ 断点</span><span><i style="background:'+wire+'"></i>跨接</span><span>顶视 · 底层虚线</span>';
+      '<span style="color:'+red+'">'+Icon('cut')+'断点</span><span style="color:'+purple+'">'+Icon('wire')+'跨接</span>';
   }
-  return {draw,esc};
+  function draw(board,t,replay,cuts,wires,fit,evidence){
+    selected=null;state={board,t,replay,cuts,wires,evidence};tip.hidden=true;$('pinPopup').hidden=true;render(fit);
+  }
+  function pick(pin){
+    const p=state.board.pins.get(pin);if(!p)return;
+    svg.dispatchEvent(new CustomEvent('clearpath'));
+    selected=pin;render();tip.hidden=true;
+    const box=$('pinPopup');box.hidden=false;
+    const denied=state.board.excluded.get(p.net);
+    box.innerHTML='<div class="row"><strong>'+esc(pin)+' · '+esc(p.net)+'</strong><button class="icon" aria-label="关闭焊盘信息">'+Icon('x')+'</button></div>'+
+      '<p>'+['','顶层','底层','通孔'][p.l]+' &nbsp; '+p.center.map(x=>x.toFixed(2)).join(', ')+' mil</p>'+
+      (denied?'<p class="bad">'+esc(denied)+'</p>':'<div class="pinActions"><button data-end="from">设为目标焊盘</button><button data-end="to">设为接入端</button></div>');
+    box.onclick=e=>{
+      const b=e.target.closest('button');if(!b)return;
+      closePin();
+      if(b.dataset.end)svg.dispatchEvent(new CustomEvent('choosepad',{detail:{pin,end:b.dataset.end}}));
+    };
+  }
+  function closePin(){if(!selected)return;selected=null;$('pinPopup').hidden=true;render()}
+  const local=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  svg.onpointerdown=e=>{
+    if(!frame)return;
+    const pin=e.target.closest('[data-pin]')?.dataset.pin;
+    drag={x:e.clientX,y:e.clientY,pan:pan.slice(),pin,moved:false};tip.hidden=true;svg.setPointerCapture(e.pointerId);
+  };
+  svg.onpointerup=()=>{
+    if(!drag)return;
+    const d=drag;drag=null;
+    if(!d.moved){if(d.pin)pick(d.pin);else closePin()}
+  };
+  svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
+  svg.onpointerleave=()=>{tip.hidden=true;$('location').textContent='拖动平移 · 滚轮缩放 · 点选焊盘'};
+  svg.onpointermove=e=>{
+    if(!frame)return;
+    const c=local(e);
+    $('location').textContent='X '+c.x.toFixed(1)+'   Y '+(-c.y).toFixed(1)+'  mil';
+    if(drag){
+      const dx=drag.x-e.clientX,dy=drag.y-e.clientY;
+      if(!drag.moved&&Math.hypot(dx,dy)<4)return;
+      drag.moved=true;
+      const m=svg.getScreenCTM().a;
+      pan=[drag.pan[0]+dx/m,drag.pan[1]+dy/m];view();return;
+    }
+    const hit=e.target.closest('[data-tip]');tip.hidden=!hit||e.pointerType==='touch';
+    if(!tip.hidden){
+      const b=svg.getBoundingClientRect();tip.textContent=hit.dataset.tip;
+      tip.style.left=Math.max(2,Math.min(b.width-tip.offsetWidth-5,e.clientX-b.left+14))+'px';
+      tip.style.top=Math.max(2,Math.min(b.height-tip.offsetHeight-5,e.clientY-b.top+16))+'px';
+    }
+  };
+  svg.addEventListener('wheel',e=>{
+    if(!frame)return;e.preventDefault();
+    const c=local(e);zoom(Math.exp(Math.max(-.35,Math.min(.35,-e.deltaY*.003))),[c.x,c.y]);tip.hidden=true;
+  },{passive:false});
+  svg.onkeydown=e=>{
+    const p=e.target.closest('[data-pin]')?.dataset.pin;
+    if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(p)}
+  };
+  $('layer').onchange=()=>{
+    layers=Number($('layer').value);$('layerName').textContent=$('layer').selectedOptions[0].textContent;
+    closePin();render();
+  };
+  function all(){layers=3;$('layer').value='3';$('layerName').textContent='全部层'}
+  $('zoom').onclick=$('fit').onclick=reset;$('plus').onclick=()=>zoom(1.25);$('minus').onclick=()=>zoom(.8);
+  $('expand').onclick=()=>{document.body.classList.toggle('focus');reset()};
+  new ResizeObserver(()=>{if(state)render()}).observe(svg);
+  function snapshot(){
+    const node=svg.cloneNode(true);
+    node.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    node.setAttribute('width','1400');node.setAttribute('height','840');
+    const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    for(const [k,v] of Object.entries({x:'-1000000',y:'-1000000',width:'2000000',height:'2000000',fill:'#101419'}))bg.setAttribute(k,v);
+    node.prepend(bg);return node.outerHTML;
+  }
+  return {draw,esc,focus,view,reset,closePin,all,snapshot};
 })();
