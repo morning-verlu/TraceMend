@@ -1,0 +1,215 @@
+[
+  {
+    "key": "led",
+    "sites": 2,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 2,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 1,
+        "separated": 1
+      }
+    ],
+    "exhaustive": 4,
+    "expanded": 3,
+    "geometryCandidates": 1,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 1,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 42
+  },
+  {
+    "key": "key",
+    "sites": 12,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 12,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 66,
+        "separated": 36
+      }
+    ],
+    "exhaustive": 79,
+    "expanded": 43,
+    "geometryCandidates": 36,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 36,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 576
+  },
+  {
+    "key": "uart",
+    "sites": 18,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 18,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 153,
+        "separated": 0
+      },
+      {
+        "cuts": 3,
+        "subsets": 816,
+        "separated": 0
+      },
+      {
+        "cuts": 4,
+        "subsets": 3060,
+        "separated": 48
+      }
+    ],
+    "exhaustive": 4048,
+    "expanded": 55,
+    "geometryCandidates": 48,
+    "minimumCuts": 4,
+    "feasibleAtMinimum": 48,
+    "minimumWires": 4,
+    "minimumChecks": 8,
+    "smallerCheckSetsExcluded": 16384
+  },
+  {
+    "key": "panel",
+    "sites": 19,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 19,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 171,
+        "separated": 88
+      }
+    ],
+    "exhaustive": 191,
+    "expanded": 97,
+    "geometryCandidates": 88,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 88,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 42
+  },
+  {
+    "key": "joy",
+    "sites": 13,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 13,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 78,
+        "separated": 1
+      }
+    ],
+    "exhaustive": 92,
+    "expanded": 3,
+    "geometryCandidates": 1,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 1,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 576
+  },
+  {
+    "key": "irDock",
+    "sites": 5,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 5,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 10,
+        "separated": 6
+      }
+    ],
+    "exhaustive": 16,
+    "expanded": 9,
+    "geometryCandidates": 6,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 6,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 42
+  },
+  {
+    "key": "irKey",
+    "sites": 6,
+    "byDepth": [
+      {
+        "cuts": 0,
+        "subsets": 1,
+        "separated": 0
+      },
+      {
+        "cuts": 1,
+        "subsets": 6,
+        "separated": 0
+      },
+      {
+        "cuts": 2,
+        "subsets": 15,
+        "separated": 4
+      }
+    ],
+    "exhaustive": 22,
+    "expanded": 7,
+    "geometryCandidates": 4,
+    "minimumCuts": 2,
+    "feasibleAtMinimum": 4,
+    "minimumWires": 2,
+    "minimumChecks": 4,
+    "smallerCheckSetsExcluded": 3683
+  }
+]
