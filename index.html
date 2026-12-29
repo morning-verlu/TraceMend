@@ -70,11 +70,10 @@
     </div>
     <div id="whyPanel" role="tabpanel" aria-labelledby="whyTab" hidden>
       <div id="diagnose">
-        <div class="row"><h2>用通断结果反查漏步</h2></div>
         <p id="diagCount"></p><p id="diagHelp"></p>
-        <div id="observations"></div>
+        <div id="verdict" aria-live="polite"></div>
+        <details id="readings"><summary><span id="readTitle"></span><i data-ico="down"></i></summary><div id="observations"></div></details>
         <div class="row" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks" class="link">清空记录</button></div>
-        <p id="verdict" aria-live="polite"></p>
         <small>反查仅覆盖本方案的步骤遗漏，未计元件内部通路、虚焊或其他故障。</small>
       </div>
     </div>
@@ -99,7 +98,7 @@
 </dialog>
 <dialog id="guide" aria-labelledby="guideLabel">
   <div class="row"><h2 id="guideLabel">使用指南</h2><button data-dismiss class="icon" aria-label="关闭指南"><i data-ico="x"></i></button></div>
-  <h3>先试一次漏断</h3><p>选「模拟漏断」，再点「逐对核对」里的错误焊盘对，查看仍然导通的路径。在「漏步反查」里试填通断结果。</p>
+  <h3>先试一次漏断</h3><p>选「模拟漏断」，再点「逐对核对」里的错误焊盘对，查看仍然导通的路径。在「漏步反查」里试填通断结果。若读数相同，可以另行核对步骤记录。切换回放会重新填入模拟数据并清空人工确认。</p>
   <h3>查看原板</h3><p>拖动平移，滚轮缩放。点焊盘查看属性并设为改接端点。点步骤定位，可保护该线段或禁用跨接焊盘后重算。条件区可撤销。点右侧开关模拟遗漏。密集区域点「放大」看细节，点比例数字复位。底层按顶视投影，虚线表示底层走线。</p>
   <h3>键盘</h3><p>1 至 4 切换回放，0 适应画布，F 收起侧栏，Esc 清除选中，? 查看指南。</p>
   <h3>适用范围</h3><p>仅用于确认过的低速信号。局部按铜形状复算，未模拟周边覆铜、阻焊、器件遮挡、电气兼容性、施工空间和真实线长。底层不可按屏幕位置直接施工。</p>

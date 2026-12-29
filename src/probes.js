@@ -54,6 +54,31 @@ const Probes=(()=>{
     if(!table.available||bits.length!==table.checks.length||/[^01?]/.test(bits))throw Error('无效的通断记录');
     return table.outcomes.filter(o=>[...bits].every((v,j)=>v==='?'||o.code[j]===v)).flatMap(o=>o.omitted);
   }
-  return {build,identify};
+  // Keep electrical observations separate from user-confirmed history.
+  // First split by an unanswered observation. Only if no such split exists
+  // ask about one step. Minimize the larger branch for the next answer only.
+  function narrow(table,bits,done={}){
+    if(!table.available||bits.length!==table.checks.length||/[^01?]/.test(bits))throw Error('无效的通断记录');
+    const known=Object.entries(done);
+    for(const [step,value] of known)if(!table.steps.includes(step)||typeof value!=='boolean')throw Error('无效的步骤记录');
+    const keep=table.outcomes.filter(o=>[...bits].every((v,j)=>v==='?'||o.code[j]===v))
+      .flatMap(o=>o.omitted.filter(m=>known.every(([k,v])=>v!==m.includes(k))).map(m=>({m,code:o.code})));
+    let next=null;
+    function consider(kind,key,yes){
+      const no=keep.length-yes;
+      if(!yes||!no)return;
+      if(!next||Math.max(no,yes)<Math.max(next.no,next.yes))next={kind,key,yes,no};
+    }
+    if(keep.length>1){
+      for(const [i,b] of [...bits].entries())if(b==='?'){
+        consider('pair',i,keep.filter(o=>o.code[i]==='1').length);
+      }
+      if(!next)for(const step of table.steps)if(!Object.hasOwn(done,step)){
+        consider('step',step,keep.filter(o=>!o.m.includes(step)).length);
+      }
+    }
+    return {possible:keep.map(o=>o.m).sort((a,b)=>a.length-b.length),next};
+  }
+  return {build,identify,narrow};
 })();
 if(typeof module!=='undefined')module.exports=Probes;

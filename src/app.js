@@ -164,25 +164,51 @@
     const d=chosen.diagnostics;
     $('diagnose').hidden=false;
     $('observations').innerHTML='';$('verdict').textContent='';
-    $('diagActions').hidden=!d.available;
+    $('diagActions').hidden=$('readings').hidden=!d.available;
     $('diagCount').textContent=d.available?d.masks+' 种操作组合 · '+d.distinct+' 种通断状态':'未生成';
-    $('diagHelp').textContent=d.available?'区分这 '+d.distinct+' 种状态最少需要核对 '+d.checks.length+' 对焊盘。可改动下面的模拟结果，观察哪些漏步能解释它。':d.reason;
+    $('diagHelp').textContent=d.available?'最少核对 '+d.checks.length+' 对焊盘可区分这些通断状态。':d.reason;
     if(!d.available){delete report.observation;return}
     $('observations').innerHTML=d.checks.map(p=>'<label><span>'+esc(p.a)+' ↔ '+esc(p.b)+'　'+(p.want?'应通':'应断')+'</span><select><option value="?">未知</option><option value="1">通</option><option value="0">断</option></select></label>').join('');
     const values=[...$('observations').querySelectorAll('select')];
+    const verdict=$('verdict'),readings=$('readings');
+    readings.open=d.checks.length<=2;
+    let done={},source='simulated';
     function answer(){
-      const code=values.map(el=>el.value).join(''),possible=Probes.identify(d,code);
-      const names=possible.map(m=>m.length?'漏 '+m.join('、'):'全部完成');
-      const note=possible.length===0?'没有相符组合，请核对输入或考虑模型以外的原因。':
-        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.slice(0,5).join(' / ')+(names.length>5?' 等，完整列表见 JSON':'');
-      $('verdict').textContent=note;
-      report.observation={source:'simulated',code,possibleOmissions:possible};
+      const code=values.map(el=>el.value).join(''),{possible,next}=Probes.narrow(d,code,done);
+      const known=Object.entries(done);
+      const count=possible.length;
+      const origin=source==='simulated'?'模拟读数':'手动读数';
+      $('readTitle').textContent=origin+'　'+code.replaceAll('?','').length+' / '+d.checks.length+' 对';
+      const summary=!count?'没有相符组合':count===1?possible[0].length?'唯一相符 · 漏 '+possible[0].join('、'):'全部完成':count+' 种相符组合';
+      let content='<strong>'+esc(summary)+'</strong>';
+      if(!count)content+='<p>请核对读数和步骤记录，也可能存在模型以外的故障。</p>';
+      if(count===1)content+='<p>'+(known.length?'结合读数和步骤记录后只剩这一种。':'在本方案的漏步假设内，当前读数只有这一种解释。')+'</p>';
+      if(next){
+        const step=next.kind==='step',q=step?null:d.checks[next.key];
+        const prompt=step?'通断结果相同。请查步骤记录，'+next.key+' 做了吗？':'先核对 '+q.a+' 和 '+q.b+' 的通断。';
+        content+='<p>'+esc(prompt)+'</p><div class="choices">'+[true,false].map(v=>
+          '<button data-answer="'+(+v)+'">'+(step?(v?'已做':'漏做'):(v?'通':'断'))+'<small>剩 '+(v?next.yes:next.no)+' 种</small></button>').join('')+'</div>';
+      }
+      if(known.length)content+='<div class="confirmed">'+known.map(([k,v])=>'<button title="移除此项确认" data-revoke="'+esc(k)+'">'+esc(k)+(v?' 已做':' 漏做')+Icon('x')+'</button>').join('')+'</div>';
+      if(count>1)content+='<details class="possibilities"><summary>查看 '+count+' 种组合'+Icon('down')+'</summary><div>'+
+        possible.map(m=>'<p>'+esc(m.length?'漏 '+m.join('、'):'全部完成')+'</p>').join('')+'</div></details>';
+      verdict.innerHTML=content;
+      verdict.onclick=e=>{
+        const btn=e.target.closest('button');if(!btn)return;
+        if(btn.dataset.revoke)delete done[btn.dataset.revoke];
+        else if(next?.kind==='step')done[next.key]=btn.dataset.answer==='1';
+        else if(next){values[next.key].value=btn.dataset.answer;source='manual'}
+        answer();
+        verdict.querySelector('button')?.focus({preventScroll:true});
+      };
+      report.observation={source,code,confirmedSteps:{...done},possibleOmissions:possible,nextQuestion:next};
     }
     function set(fill){
+      done={};source=fill?'simulated':'manual';
       values.forEach((el,i)=>el.value=fill?String(+report.replay.pairs[d.checks[i].i].is):'?');
       answer();
     }
-    $('observations').onchange=answer;
+    $('observations').onchange=()=>{source='manual';answer()};
     $('autoFill').onclick=()=>set(true);$('clearChecks').onclick=()=>set(false);
     set(true);
   }

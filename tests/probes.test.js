@@ -35,3 +35,30 @@ test('incomplete or inconsistent observations never force a unique diagnosis',()
   assert.deepEqual(D.identify(other,impossible),[]);
   assert.throws(()=>D.identify(d,'101'));
 });
+test('indistinguishable bypasses require a separate step record',()=>{
+  const d=solve('loop').solutions[0].diagnostics;
+  assert.deepEqual(D.narrow(d,'11').next,{kind:'step',key:'×1',yes:1,no:2});
+  assert.deepEqual(D.narrow(d,'11',{'×1':true}),{possible:[['×2']],next:null});
+  assert.deepEqual(D.narrow(d,'11',{'×1':true,'×2':true}),{possible:[],next:null});
+  assert.throws(()=>D.narrow(d,'11',{W8:true}));
+  assert.throws(()=>D.narrow(d,'11',{'×1':1}));
+});
+test('each suggested question reduces uncertainty and preserves all truthful answers on 256 edits',()=>{
+  const d=R.plan(B.parse(Lab('fork')),{mode:'swap',from:'R4.2',to:'J2.3',maxCuts:4}).solutions[0].diagnostics;
+  for(const outcome of d.outcomes)for(const missed of outcome.omitted){
+    const bits=Array(d.checks.length).fill('?'),done={};
+    let previous=d.masks+1;
+    for(;;){
+      const {possible,next}=D.narrow(d,bits.join(''),done);
+      assert(possible.length<previous);assert(possible.some(m=>m.join()===missed.join()));
+      if(!next){assert.deepEqual(possible,[missed]);break}
+      assert.equal(next.no+next.yes,possible.length);
+      if(next.kind==='pair')bits[next.key]=outcome.code[next.key];
+      else{
+        assert(new Set(d.outcomes.filter(o=>o.omitted.some(m=>possible.includes(m))).map(o=>o.code)).size===1);
+        done[next.key]=!missed.includes(next.key);
+      }
+      previous=possible.length;
+    }
+  }
+});

@@ -94,7 +94,22 @@ p,small{color:var(--weak);font-size:12px;line-height:1.65;overflow-wrap:anywhere
 #observations label{display:flex;align-items:center;justify-content:space-between;margin:12px 0;font:12px/1.4 var(--mono)}
 #observations select{max-width:76px;min-height:33px}
 #diagActions button{min-height:30px;font-size:12px}
-#verdict:not(:empty){background:#232931;color:var(--light);border-radius:8px;padding:12px;margin:14px 0}
+#verdict:not(:empty){background:#222830;border:1px solid #343d48;border-radius:10px;padding:13px 14px 11px;margin:14px 0 8px}
+#verdict strong{font-size:14px;font-weight:570;overflow-wrap:anywhere}#verdict p{margin:5px 0 2px;color:#bcc5d0}
+.choices,.confirmed{display:flex;gap:7px;margin:11px 0 4px;flex-wrap:wrap}
+.choices button{background:#303842;flex:1;border-color:#424b57;gap:6px;padding:0 7px}
+.choices button:first-child{color:#ffc297}.choices small{font-size:11px;color:#c0c7d1}
+.confirmed button{padding:0 6px;min-height:25px;font:11px var(--mono);color:#e6d3bf;border-color:#554a3e;gap:3px}
+.confirmed svg{width:13px;height:13px}
+.possibilities summary,#readings summary{font-size:12px;display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none;padding:9px 0 1px;color:#c7d1dc}
+.possibilities summary::-webkit-details-marker,#readings summary::-webkit-details-marker{display:none}
+.possibilities summary:hover,#readings summary:hover{color:var(--brand)}
+.possibilities summary svg,#readings summary svg{width:15px;height:15px;margin-left:auto;color:var(--weak)}
+.possibilities[open] summary svg,#readings[open] summary svg{transform:rotate(180deg)}
+.possibilities>div{max-height:155px;overflow:auto;scrollbar-width:thin;margin-top:9px}
+#verdict .possibilities p{border-top:1px solid #353c46;padding:5px 0;font:11px/1.6 var(--mono);margin:0}
+#readings summary{padding-block:9px}#readings{border-bottom:1px solid var(--line);margin-bottom:13px}
+#diagActions{margin-bottom:13px}
 footer{background:#16191e;border-top:1px solid var(--line);padding:0 21px;font-size:11px;color:#969fac;gap:12px}
 footer>div{min-width:0;gap:16px}.offline{color:var(--ok);white-space:nowrap}.offline:before{width:6px;height:6px}
 #boardInfo{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
