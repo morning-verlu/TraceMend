@@ -89,7 +89,6 @@ const Rescue = ((G,P,D,C) => {
   }
   // Kruskal on the post-cut islands, using only allowed, same-face pads.
   function bridges(t,state){
-    if(state.pairs.some(p=>p.is&&!p.want))return null;
     const g=groups(state.pieces.length),pin=p=>t.board.pins.get(p),at=p=>state.at.get(p);
     const stop=new Set(t.q.noSolder||[]),wires=[];
     const edges=state.pairs.filter(p=>p.want&&!p.is).map(({a,b})=>{
@@ -100,7 +99,16 @@ const Rescue = ((G,P,D,C) => {
       return {a,b,span,fine,l:p.l&q.l&1?1:2};
     }).filter(Boolean).sort((a,b)=>Number(a.fine)-Number(b.fine)||a.span-b.span);
     for(const e of edges)if(g.join(at(e.a),at(e.b)))wires.push(e);
-    return state.pairs.every(p=>!p.want||g.root(at(p.a))===g.root(at(p.b)))?wires:null;
+    const component=p=>g.root(at(p));
+    const gap=state.pairs.find(p=>p.want&&component(p.a)!==component(p.b));
+    if(!gap)return {wires};
+    // Every admissible edge was visited. Even using all of them leaves
+    // these two sets apart for this particular set of cuts.
+    const pair=[gap.a,gap.b];
+    const sides=pair.map(p=>t.pins.filter(q=>component(q.pin)===component(p)).map(q=>({
+      pin:q.pin,layer:q.l,excluded:q.locked?'locked':stop.has(q.pin)?'blocked':null
+    })));
+    return {failure:{pair,sides}};
   }
   function verify(t,cuts,wires){
     const vector=connect(t,cuts,wires);
@@ -118,12 +126,16 @@ const Rescue = ((G,P,D,C) => {
     ensure(Number.isInteger(max)&&max>=0&&max<=4,'断点上限应为 0 到 4 的整数');
     const graph=C.build(t,options,connect),certificate=graph.certificate();
     const solutions=[];
+    let example;
     const test=cuts=>{
 
       const state=connect(t,cuts,[]);
       ensure(!state.pairs.some(p=>p.is&&!p.want),'候选断口与物理铜路结论不一致，停止推演');
-      const wires=bridges(t,state);
-      if(!wires)return;
+      const {wires,failure}=bridges(t,state);
+      if(failure){
+        example??={cuts:cuts.map(c=>c.id),...failure};
+        return;
+      }
       const replay=connect(t,cuts,wires);
       ensure(replay.ok,'内部复核未通过');
       solutions.push({cuts,wires,span:wires.reduce((a,b)=>a+b.span,0),fine:wires.filter(w=>w.fine).length,
@@ -140,9 +152,11 @@ const Rescue = ((G,P,D,C) => {
       solutions[0].raster=replay.checks;
       solutions[0].diagnostics=D.build(t,solutions[0],connect);
     }
+    if(!solutions.length&&example)certificate.reconnectionExample=example;
     const reason=solutions.length?'':certificate.minimum===null?
       certificate.blockedPair.join(' 与 ')+' 在断开全部候选后仍然连通，请核对锁定段或净空。':
       certificate.minimum>max?'存在 '+certificate.minimum+' 条不共用候选断点的冲突路径，至少需要 '+certificate.minimum+' 个断点，当前只允许 '+max+' 个。':
+      example?'可以分开两组，但可用的同面焊盘不足以完成跨接。示例中 '+example.pair.join(' 与 ')+' 仍断开。':
       '在当前断点上限和可用焊盘范围内未找到可复核方案';
     return {t,options,stats,solutions,reason,certificate};
   }

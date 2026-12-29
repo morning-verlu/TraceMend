@@ -158,7 +158,12 @@
     if(relax)$('relax').onclick=()=>{put({...committed,limit:String(required)});calculate(true)};
     $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
     $('diagnose').hidden=true;$('whyTab').disabled=true;
-    $('note').innerHTML=certificate()+'<p>'+esc(board.warnings.join('。'))+'</p>';
+    const blocked=result?.certificate.reconnectionExample;
+    const describe=p=>p.pin+' · '+['','顶层','底层','通孔'][p.layer]+(p.excluded==='locked'?' · 已锁定':p.excluded?' · 已禁接':'');
+    const example=blocked?'<details class="bound" open><summary>'+Icon('warn')+'为什么接不回去？'+Icon('down')+'</summary>'+
+      '<p>以断开 '+esc(blocked.cuts.join('、'))+' 为例。用尽允许的同面跨接后，下面两组仍然分离。</p>'+
+      blocked.sides.map((side,i)=>'<div><b>第 '+(i+1)+' 组</b>'+side.map(p=>'<small>'+esc(describe(p))+'</small>').join('')+'</div>').join('')+'</details>':'';
+    $('note').innerHTML=example+certificate()+'<p>'+esc(board.warnings.join('。'))+'</p>';
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
   }
   function diagnose(){

@@ -67,7 +67,13 @@ async function run(download){
     assert.equal(matches,1);
     if(entry.key==='uart')assert.equal(S.plan(b,{...request,maxCuts:3}).solutions.length,0);
     if(entry.key==='key')assert.equal(S.plan(b,{mode:'swap',from:'SW1.4',to:'SW2.4',maxCuts:4}).certificate.minimum,null);
-    if(entry.key==='joy')assert.equal(S.plan(b,{mode:'swap',from:'J201.6',to:'J201.5',maxCuts:4}).solutions.length,0);
+    if(entry.key==='joy'){
+      const blocked=S.plan(b,{mode:'swap',from:'J201.6',to:'J201.5',maxCuts:4});
+      assert.equal(blocked.solutions.length,0);
+      assert.equal(blocked.certificate.minimum,2);
+      const sides=blocked.certificate.reconnectionExample.sides;
+      for(const p of sides[0])for(const q of sides[1])assert.equal(p.layer&q.layer,0);
+    }
     if(sample.enet){
       // Create a temporary changed netlist in memory. Never alter the fixture.
       const updated=JSON.parse(sample.enet);

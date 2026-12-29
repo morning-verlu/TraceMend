@@ -69,3 +69,13 @@ test('refuse unknown constraint identifiers instead of ignoring typos',()=>{
   assert.throws(()=>solve('branch',{keep:['TAP1']}),/线段 ID/);
   assert.throws(()=>solve('branch',{noSolder:['J2.03']}),/不可跨接/);
 });
+test('no-plan evidence separates blocked anchors from a cut budget or an inseparable pair',()=>{
+  const blocked=solve('locked',{noSolder:['U1.14']});
+  const e=blocked.certificate.reconnectionExample;
+  assert.deepEqual(e.cuts.sort(),['main1','main2']);
+  assert.deepEqual(e.pair.sort(),['J2.2','U1.14']);
+  assert(e.sides.flat().some(p=>p.pin==='U1.14'&&p.excluded==='blocked'));
+  assert(!solve('loop',{maxCuts:1}).certificate.reconnectionExample);
+  assert(!solve('branch',{margin:300}).certificate.reconnectionExample);
+  assert(!solve().certificate.reconnectionExample);
+});
