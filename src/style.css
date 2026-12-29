@@ -210,3 +210,14 @@ main,header,footer,.popover,.popover strong,.popover p{min-width:0}
 #dataLink details p{font:12px/1.7 var(--mono);padding-left:22px}
 #clusterZoom{position:absolute;z-index:2;color:#ffc099;background:#29211df7;border-color:#9e633e;padding:0 11px;font-size:12px;border-radius:18px;box-shadow:0 3px 18px #0007}
 #clusterZoom:hover{border-color:var(--brand);background:#492f22}
+
+.stepMain[aria-expanded=true] b{color:var(--brand)}
+#stepPopup{max-width:min(380px,calc(100% - 44px));width:max-content}
+#stepPopup .row{align-items:flex-start}#stepPopup .icon{flex:none}
+#stepPopup p{font:12px/1.6 var(--mono);margin-top:2px}
+#stepPopup strong{padding-block:3px;line-height:1.45}#stepPopup .pinActions{flex-wrap:wrap}
+#stepPopup .pinActions button{color:#ffb488;border-color:#65442e;background:#372b24;white-space:normal;overflow-wrap:anywhere}
+#stepPopup .pinActions button:hover{background:#583320}
+#revisions{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:12px;margin-top:9px;border-radius:6px;background:#342b25;color:#ffb488;padding:4px 10px}
+#undo{color:#ffc8a7}
+@media(max-width:850px){.workspace>#stepPopup{max-width:calc(100% - 24px);width:auto}}

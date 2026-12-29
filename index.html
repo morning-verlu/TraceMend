@@ -36,6 +36,7 @@
       <div id="ghost" hidden role="status">松开以导入本地 PCB</div>
     </div>
     <div id="pinPopup" class="popover" hidden></div>
+    <div id="stepPopup" class="popover" hidden></div>
     <div id="trace" class="popover" hidden></div>
     <div class="canvasFoot">
       <div id="legend"></div>
@@ -50,6 +51,7 @@
       <h1 id="headline"></h1>
       <div id="pairBar"></div>
       <p id="subtitle"></p>
+      <div id="revisions" hidden><div id="changes"></div><button class="link" id="undo">撤销上次</button></div>
       <div id="dataLink"></div>
     </div>
     <div id="proof" aria-live="polite"></div>
@@ -98,7 +100,7 @@
 <dialog id="guide" aria-labelledby="guideLabel">
   <div class="row"><h2 id="guideLabel">使用指南</h2><button data-dismiss class="icon" aria-label="关闭指南"><i data-ico="x"></i></button></div>
   <h3>先试一次漏断</h3><p>选「模拟漏断」，再点「逐对核对」里的错误焊盘对，查看仍然导通的路径。在「漏步反查」里试填通断结果。</p>
-  <h3>查看原板</h3><p>拖动平移，滚轮缩放。点焊盘查看属性并设为改接端点。点步骤定位，点右侧开关模拟遗漏。底层按顶视投影，虚线表示底层走线。</p>
+  <h3>查看原板</h3><p>拖动平移，滚轮缩放。点焊盘查看属性并设为改接端点。点步骤定位，可保护该线段或禁用跨接焊盘后重算。条件区可撤销。点右侧开关模拟遗漏。密集区域点「放大」看细节，点比例数字复位。底层按顶视投影，虚线表示底层走线。</p>
   <h3>键盘</h3><p>1 至 4 切换回放，0 适应画布，F 收起侧栏，Esc 清除选中，? 查看指南。</p>
   <h3>适用范围</h3><p>仅用于确认过的低速信号。局部按铜形状复算，未模拟周边覆铜、阻焊、器件遮挡、电气兼容性、施工空间和真实线长。底层不可按屏幕位置直接施工。</p>
   <h3>工程数据</h3><p>项目在本机只读运算，不上传文件。报告含位号、坐标及网络名。对外分享前请检查敏感信息。</p>

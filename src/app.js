@@ -15,6 +15,7 @@
   let committed,external=null,fileCheck=null,fileChange=null,change=null;
   const titles={eco:'自动识别网表改版',branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
   function tab(id){
+    if(id!=='planTab')clearStep();
     for(const b of tabs){
       const on=b.id===id;
       b.setAttribute('aria-selected',String(on));$(b.getAttribute('aria-controls')).hidden=!on;
@@ -71,8 +72,32 @@
   $('pcb').addEventListener('choosepad',e=>{
     const {pin,end}=e.detail;edit();$(end).value=pin;$(end==='from'?'to':'from').focus();
   });
-  function calculate(){
-    committed=capture();
+  const revisions=[],popup=$('stepPopup');
+  function revise(field,token){
+    revisions.push({...committed});
+    put({...committed,[field]:[...list(committed[field]),token].join(',')});
+    calculate(true);
+    if(matchMedia('(max-width:850px)').matches)$('proof').scrollIntoView({block:'center'});
+  }
+  $('undo').onclick=()=>{
+    if(!revisions.length)return;
+    put(revisions.pop());calculate(true);
+  };
+  function clearStep(){
+    popup.hidden=true;
+    for(const btn of $('steps').querySelectorAll('[aria-expanded=true]'))btn.setAttribute('aria-expanded','false');
+  }
+  $('pcb').addEventListener('pointerdown',clearStep);
+  $('pcb').addEventListener('clearpath',clearStep);
+  for(const id of ['fit','zoom','layer'])$(id).addEventListener('click',clearStep);
+  function calculate(revising=false){
+    if(!revising)revisions.length=0;
+    clearStep();committed=capture();
+    $('revisions').hidden=!revisions.length;
+    const edits=[];
+    if(committed.keep)edits.push('保留 '+list(committed.keep).length+' 段走线');
+    if(committed.block)edits.push('禁接 '+list(committed.block).length+' 个焊盘');
+    $('changes').textContent=edits.join(' · ');
     const {from,to,type,limit,margin,block,keep}=committed;
     const a=board.pins.get(from),b=board.pins.get(to),swap=type==='swap';
     const inferred=change&&change.from===from&&change.to===to&&change.mode===type;
@@ -121,7 +146,7 @@
   }
   function empty(reason){
     chosen=null;cuts=[];wires=[];
-    for(const b of modes){b.disabled=true;b.classList.remove('active')}
+    for(const b of modes){b.disabled=true;b.classList.remove('active');b.setAttribute('aria-pressed','false')}
     $('proof').className='warn';
     $('proof').innerHTML='<div class="status"><div><strong>'+Icon('warn')+'未给出方案</strong><p>'+esc(reason)+'</p><button class="link" id="change">调整条件 '+Icon('right')+'</button></div></div>';
     $('change').onclick=()=>edit('limit');
@@ -170,6 +195,7 @@
       '<p>切断 '+esc(d.oneCut.join('、'))+' 即可隔离两组。实际跨接还需满足同面和禁接限制。</p></details>';
   }
   function show(which,fit=false){
+    clearStep();
     if(!chosen)return;
     if(which!=='custom'){
       const {cuts:c,wires:w}=chosen;
@@ -202,13 +228,13 @@
       const body=wire?'直线跨度 '+op.span.toFixed(2)+' mm'+(op.fine?' · 含窄焊盘':''):'('+op.c.map(x=>x.toFixed(1)).join(', ')+') mil';
       const k=(wire?'W':'×')+(index+1);
       return '<div class="step '+(on?'':'off')+'" data-index="'+index+'" data-wire="'+(+wire)+'"><span class="mark" style="color:var(--'+(wire?'wire':'bad')+')">'+k+'</span>'+
-        '<button class="stepMain" title="定位 '+esc(head)+'"><b>'+(wire?'跨接':'断开')+' &nbsp;<code>'+esc(head)+'</code></b><small>'+(op.l===1?'顶层':'底层')+' · '+esc(body)+'</small></button>'+
+        '<button class="stepMain" aria-controls="stepPopup" aria-expanded="false" title="定位或设置限制 · '+esc(head)+'"><b>'+(wire?'跨接':'断开')+' &nbsp;<code>'+esc(head)+'</code></b><small>'+(op.l===1?'顶层':'底层')+' · '+esc(body)+'</small></button>'+
         '<button class="toggle" role="switch" aria-checked="'+on+'" title="'+(on?'跳过此步':'恢复此步')+'" aria-label="'+(on?'跳过':'恢复')+esc(head)+'"></button></div>';
     }
     $('steps').innerHTML=chosen.cuts.map((v,i)=>item(v,i,false)).join('')+chosen.wires.map((v,i)=>item(v,i,true)).join('');
     $('note').innerHTML='<div class="stamp">'+Icon(agree?'pass':'warn')+(agree?'矢量与两种栅格结果一致':'矢量和栅格结果不同')+'</div>'+
       '<p>'+result.stats.sites+' 个候选点 · '+result.stats.tried+' 组几何回放 · '+result.solutions.length+' 组矢量可行解</p>'+certificate()+
-      '<p>点击步骤定位，关闭右侧开关模拟遗漏。</p>'+
+      '<p>点步骤定位或加限制，关闭开关模拟遗漏。</p>'+
       (board.warnings.length?'<p>未模拟相邻铺铜与装配空间。</p>':'');
     $('pairTotal').textContent=n;
     $('method').textContent='点选任一对，查看导通路径或两侧铜岛。';
@@ -220,6 +246,7 @@
     if(agree)diagnose();else{delete report.observation;tab('planTab')}
   }
   function inspect(i){
+    clearStep();
     const p=replay.pairs[i];
     if(openPair===i){clearTrace();return}
     const r=Evidence.inspect(replay,wires,p.a,p.b);
@@ -246,8 +273,21 @@
     const el=e.target.closest('button'),row=el?.closest('.step');if(!row||!chosen)return;
     const isW=+row.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+row.dataset.index];
     if(el.classList.contains('stepMain')){
-      clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
+      if(el.getAttribute('aria-expanded')==='true'){clearStep();Drawing.reset();return}
+      clearStep();clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
       Drawing.locate(op,isW,chosen.cuts);
+      const name=isW?'W'+op.step+' · '+op.a+' ↔ '+op.b:'×'+op.step+' · '+op.net+' / '+op.id;
+      const detail=(op.l===1?'顶层':'底层')+' · '+(isW?'直线跨度 '+op.span.toFixed(2)+' mm':'候选净空 '+op.clearance.toFixed(2)+' mil');
+      const actions=isW?['禁接 '+op.a,'禁接 '+op.b]:['保留这段走线并重算'];
+      popup.innerHTML='<div class="row"><strong>'+esc(name)+'</strong><button class="icon" aria-label="关闭步骤详情">'+Icon('x')+'</button></div>'+
+        '<p>'+esc(detail)+(arr.includes(op)?'':' · 当前已跳过')+'</p>'+
+        '<div class="pinActions">'+actions.map((label,i)=>'<button data-choice="'+i+'">'+esc(label)+'</button>').join('')+'</div>';
+      popup.hidden=false;el.setAttribute('aria-expanded','true');
+      popup.onclick=e=>{
+        const btn=e.target.closest('button');if(!btn)return;
+        if(btn.classList.contains('icon')){clearStep();Drawing.reset();return}
+        revise(isW?'block':'keep',isW?[op.a,op.b][+btn.dataset.choice]:op.id);
+      };
       if(matchMedia('(max-width:850px)').matches)$('stage').scrollIntoView({block:'center'});
       return;
     }
@@ -341,11 +381,12 @@
   document.addEventListener('keydown',e=>{
     if(document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
     if(['1','2','3','4'].includes(e.key))modes[+e.key-1].click();
-    if(e.key==='0')Drawing.reset();
+    if(e.key==='0'){clearStep();Drawing.reset()}
     if(e.key.toLowerCase()==='f')$('expand').click();
     if(e.key==='?')$('help').click();
     if(e.key==='Escape'){
-      if(!$('pinPopup').hidden)Drawing.closePin();
+      if(!popup.hidden){clearStep();Drawing.reset()}
+      else if(!$('pinPopup').hidden)Drawing.closePin();
       else if(openPair!=null)clearTrace();
       else document.body.classList.remove('focus');
     }
