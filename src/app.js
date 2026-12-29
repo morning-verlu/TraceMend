@@ -105,8 +105,10 @@
       for(const c of external.results){
         const kind=c.type==='enet'?'原版网表':'飞针文件';
         const suffix=c.aliases?.length?' · '+c.aliases.length+' 组改名':'';
-        messages.push('<div class="stamp">'+Icon('pass')+kind+'匹配 '+c.matched+' / '+c.pads+' 个焊盘'+suffix+'</div>');
-        for(const alias of c.aliases||[])messages.push('<p>'+esc(alias.pcb+' ↔ '+alias.probe)+'</p>');
+        const summary=Icon('pass')+kind+'匹配 '+c.matched+' / '+c.pads+' 个焊盘'+suffix;
+        if(!suffix)messages.push('<div class="stamp">'+summary+'</div>');
+        else messages.push('<details><summary class="stamp">'+summary+Icon('down')+'</summary>'+
+          c.aliases.map(a=>'<p>'+esc(a.pcb+' ↔ '+a.probe)+'</p>').join('')+'</details>');
       }
     }
     if(change){
@@ -245,8 +247,9 @@
     const isW=+row.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+row.dataset.index];
     if(el.classList.contains('stepMain')){
       clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
-      const pos=isW?Geo.mix(board.pins.get(op.a).center,board.pins.get(op.b).center,.5):op.c;
-      Drawing.focus(pos,isW?1.4:2.65);return;
+      Drawing.locate(op,isW,chosen.cuts);
+      if(matchMedia('(max-width:850px)').matches)$('stage').scrollIntoView({block:'center'});
+      return;
     }
     const j=arr.indexOf(op);if(j===-1)arr.push(op);else arr.splice(j,1);
     cuts.sort((a,b)=>chosen.cuts.indexOf(a)-chosen.cuts.indexOf(b));
@@ -348,6 +351,6 @@
     }
   });
   if(official)scenario.value='real';
-  if(collection.size)scenario.value='case-joy';
+  if(collection.size)scenario.value='case-irDock';
   load();
 })();

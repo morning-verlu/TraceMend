@@ -93,17 +93,29 @@ const Drawing=(()=>{
     svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
     $('zoom').textContent=Math.round(scale*100)+'%';
   }
-  function reset(){scale=1;pan=[0,0];view()}
+  function reset(){if(state)render(true)}
   function focus(center,zoom){
     const [x,y,w,h]=frame;
-    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=zoom;view();
+    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=Math.min(24,zoom);render(false);
   }
   function zoom(k,c){
-    const prev=scale;scale=Math.min(16,Math.max(.55,k*prev));
+    const prev=scale;scale=Math.min(24,Math.max(.55,k*prev));
     if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
-    view();
+    render(false);
+  }
+  function locate(op,wire,others){
+    const [,,w,h]=frame;
+    if(wire){
+      const a=state.board.pins.get(op.a).center,b=state.board.pins.get(op.b).center;
+      focus(Geo.mix(a,b,.5),Math.min(14,.68*w/(Math.abs(a[0]-b[0])||1),.68*h/(Math.abs(a[1]-b[1])||1)));
+    }else{
+      const closest=Math.min(...others.filter(o=>o!==op).map(o=>Geo.dist(o.c,op.c)));
+      focus(op.c,Math.max(2.65,Math.min(18,.23*Math.min(w,h)/closest)));
+    }
   }
   function render(fit){
+    if(fit){scale=1;pan=[0,0]}
+    const lens=$('clusterZoom');lens.hidden=true;
     const {board,t,replay,cuts,wires,evidence}=state;
     const demo=board.uuid?.startsWith('demo-'),active=t?.atoms||board.atoms;
     const [x0,y0,x1,y1]=demo?[-27,-775,1403,2]:bounds(active);
@@ -112,8 +124,10 @@ const Drawing=(()=>{
     frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
     const selectedSet=new Set(t?.atoms||[]),colors=[gold,aqua];
     const canvas=svg.getBoundingClientRect();
-    const k=1/Math.max(.02,Math.min(canvas.width/frame[2],canvas.height/frame[3]));
-    const fs=Math.max(20*u,Math.min(39*u,12*k));
+    const k=Math.max(frame[2]/Math.max(1,canvas.width),frame[3]/Math.max(1,canvas.height))/scale;
+    const fs=(canvas.width<490?10:12)*k;
+    const center=[frame[0]+frame[2]/2+pan[0],frame[1]+frame[3]/2+pan[1]];
+    const visible=[center[0]-canvas.width*k/2,center[1]-canvas.height*k/2,center[0]+canvas.width*k/2,center[1]+canvas.height*k/2];
     let s=defs+'<g font-family="SFMono-Regular, Menlo, Consolas, monospace">';
     if(demo)s+=example();
     let bg='',pads='';
@@ -149,25 +163,14 @@ const Drawing=(()=>{
       for(const pass of [0,1,2])pieces.forEach((p,i)=>{
         if((p.kind==='PAD'?2:p.kind==='VIA'?1:0)===pass)s+=paint(p,i);
       });
-      let overlay='';
-      const badges=[];
-      function badge(x,y,txt,color,position=1){
-        const W=(.61*txt.length+1.12)*fs,H=1.65*fs;
-        let cx=x,cy=y;
-        for(let j=0;j<10;j++){
-          if(!badges.some(b=>Math.abs(cx-b.x)<(W+b.w)/2+3*u&&Math.abs(cy-b.y)<H+3*u))break;
-          cy+=position*(H+5*u);
-          if(cy>frame[1]+frame[3]-H/2||cy<frame[1]+H/2){cy=y;position*=-1}
-        }
-        badges.push({x:cx,y:cy,w:W});
-        return rect(cx-W/2,cy-H/2,W,H,'#0d1b1dee',.4*fs,color,1.25*u)+label(cx,cy+fs*.34,txt,fs,color);
-      }
+      let overlay='',leaders='',tags='';
+      const marks=[];
       for(const [i,c] of cuts.entries()){
         if(!(c.l&layers))continue;
         const [x,y]=xy(c.c),r=fs*.58;
-        overlay+=dot([x,y],r*1.43,'#371f22',red,2.6*u)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
+        overlay+=dot([x,y],r*1.43,'#371f22',red,.14*fs)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
         const off=(i%2===0&&cuts.length>1?-1:1)*fs*2.46;
-        overlay+=badge(x+off,y,'×'+(c.step||i+1),red);
+        marks.push({at:[x,y],pref:[x+off,y],type:'cut',text:'×'+(c.step||i+1),color:red,radius:.93});
       }
       for(const [i,j] of wires.entries()){
         if(!(j.l&layers))continue;
@@ -176,9 +179,11 @@ const Drawing=(()=>{
         const mid=[(a[0]+b[0])/2-v*dy/d,(a[1]+b[1])/2+v*dx/d];
         const curve='M'+a+' Q'+mid+' '+b,highlight=!evidence?.connected||wireSet.has(i);
         s+='<g pointer-events="none" opacity="'+(highlight?1:.18)+'">'+line(curve,'#151527bf',fs*.75)+line(curve,'#9768e8',fs*.435)+line(curve,'#d9c5ff',fs*.22);
-        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',3*u)+dot(p,fs*.17,'#fff');
+        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',.18*fs)+dot(p,fs*.17,'#fff');
         s+='</g>';
-        overlay+=badge((a[0]+b[0]+2*mid[0])/4,(a[1]+b[1]+2*mid[1])/4,'W'+j.step,purple);
+        const f=demo&&wires.length===1 ? .34 : .5;
+        const at=a.map((z,k)=>(1-f)**2*z+2*f*(1-f)*mid[k]+f*f*b[k]);
+        marks.push({at,pref:at,type:'wire',text:'W'+j.step,color:purple,radius:.4});
       }
       const showPins=t.pins.filter(p=>p.l&layers);
       for(const p of showPins){
@@ -195,19 +200,37 @@ const Drawing=(()=>{
         }else if(p.l===3&&(y<y0+.23*h||y>y1-.23*h)){
           tx=x;ty=y+(y<y0+.23*h?-1:1)*far;
         }
-        const lift=ty<y?-1:1;
-        const tag=badge(tx,ty,p.pin,major?'#ffffff':'#c1dbd6',lift);
-        const end=badges.at(-1);
-        overlay+=line('M'+x+' '+y+'L'+end.x+' '+end.y,'#d0ece69c',1.5*u)+tag;
+        marks.push({at:[x,y],pref:[tx,ty],type:'pin',text:p.pin,color:major?'#fff':'#c1dbd6',
+          radius:Math.max(.45,Math.min(4,Math.min(p.w,p.h)/2/fs))});
       }
-      s+='<g pointer-events="none">'+overlay+'</g>';
+      const {labels,cluster}=Annotations.layout(visible,fs,marks,scale<2);
+      for(const {m,x,y,w,h} of labels){
+        if(Math.hypot(x-m.at[0],y-m.at[1])>.25*fs){
+          const c=m.type==='pin'?'#d0ece6a8':m.color;
+          leaders+=line('M'+m.at+'L'+x+' '+y,c,.075*fs);
+        }
+        tags+=rect(x-w/2,y-h/2,w,h,'#0d1b1df7',.4*fs,m.color,.065*fs)+label(x,y+fs*.34,m.text,fs,m.color);
+      }
+      if(cluster&&scale<23){
+        const [cx,cy]=cluster.where,[dx,dy]=cluster.span;
+        const radius=Math.max(1.75*fs,Math.hypot(dx,dy)/2+1.3*fs);
+        overlay+=dot([cx,cy],radius,'#10161a77','#ffb385',.115*fs);
+        lens.innerHTML=Icon('aim')+'放大 '+cluster.dense.length+' 步';
+        lens.hidden=false;
+        const px=(cx-visible[0])/k,py=(cy-visible[1])/k;
+        const left=px+(px>canvas.width/2?-1:1)*(radius/k+12+lens.offsetWidth/2);
+        lens.style.left=Math.max(5,Math.min(canvas.width-lens.offsetWidth-5,left-lens.offsetWidth/2))+'px';
+        lens.style.top=Math.max(6,Math.min(canvas.height-lens.offsetHeight-6,py-lens.offsetHeight/2))+'px';
+        lens.onclick=()=>focus([cx,-cy],scale*cluster.factor);
+      }
+      s+='<g pointer-events="none">'+leaders+overlay+tags+'</g>';
     }
     if(selected&&board.pins.has(selected)){
       const p=board.pins.get(selected);
       s+=dot(xy(p.center),Math.max(p.w,p.h)/2+10*u,'none','#fff',3*u);
     }
     svg.innerHTML=s+'</g>';
-    if(fit)reset();else view();
+    view();
     $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
       '<span style="color:'+red+'">'+Icon('cut')+'断点</span><span style="color:'+purple+'">'+Icon('wire')+'跨接</span>';
   }
@@ -239,7 +262,7 @@ const Drawing=(()=>{
   svg.onpointerup=()=>{
     if(!drag)return;
     const d=drag;drag=null;
-    if(!d.moved){if(d.pin)pick(d.pin);else closePin()}
+    if(d.moved)render(false);else if(d.pin)pick(d.pin);else closePin()
   };
   svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
   svg.onpointerleave=()=>{tip.hidden=true;$('location').textContent='拖动平移 · 滚轮缩放 · 点选焊盘'};
@@ -250,7 +273,7 @@ const Drawing=(()=>{
     if(drag){
       const dx=drag.x-e.clientX,dy=drag.y-e.clientY;
       if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-      drag.moved=true;
+      drag.moved=true;$('clusterZoom').hidden=true;
       const m=svg.getScreenCTM().a;
       pan=[drag.pan[0]+dx/m,drag.pan[1]+dy/m];view();return;
     }
@@ -285,5 +308,5 @@ const Drawing=(()=>{
     for(const [k,v] of Object.entries({x:'-1000000',y:'-1000000',width:'2000000',height:'2000000',fill:'#101419'}))bg.setAttribute(k,v);
     node.prepend(bg);return node.outerHTML;
   }
-  return {draw,esc,focus,view,reset,closePin,all,snapshot};
+  return {draw,esc,locate,view,reset,closePin,all,snapshot};
 })();

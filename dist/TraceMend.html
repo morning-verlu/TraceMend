@@ -85,7 +85,7 @@ p,small{color:var(--weak);font-size:12px;line-height:1.65;overflow-wrap:anywhere
 .step .stepMain{padding:0;border:none;display:block;text-align:left;white-space:normal;overflow-wrap:anywhere;flex:1;min-width:0;background:none}
 .step .stepMain:hover b{color:var(--brand)}.step b{font-size:13px;font-weight:550;line-height:1.4}.step b code{font:13px var(--mono)}.step small{display:block;font-size:11px;font-weight:400;margin-top:3px}
 .step.off .stepMain,.step.off .mark{opacity:.52}.step.off b{text-decoration:line-through}
-.toggle{margin-left:auto;min-width:34px;padding:0;min-height:30px;background:transparent!important;border:0}
+.toggle{position:relative;margin-left:auto;min-width:34px;padding:0;min-height:30px;background:transparent!important;border:0}
 .toggle:before{content:"";display:block;width:31px;height:18px;border-radius:12px;background:#505965}
 .toggle:after{content:"";width:12px;height:12px;position:absolute;margin-right:13px;background:#ddd;border-radius:50%;transition:margin .16s}
 .toggle[aria-checked=true]:before{background:var(--brand)}.toggle[aria-checked=true]:after{margin-right:-13px;background:#221610}
@@ -204,12 +204,18 @@ main,header,footer,.popover,.popover strong,.popover p{min-width:0}
 .bound summary::-webkit-details-marker{display:none}.bound summary:hover{background:#2d333a}.bound summary svg{width:16px;height:16px;color:var(--brand);flex:none}
 .bound summary svg:last-child{margin-left:auto;color:var(--weak)}.bound[open] summary svg:last-child{transform:rotate(180deg)}
 #note .bound p{margin:0;padding:0 12px 11px}.bound>div{padding:0 12px 12px;overflow-wrap:anywhere}.bound b,.bound small{font:12px/1.6 var(--mono);display:block}
-#dataLink .stamp{font-size:12px;color:#b4d7c9;margin-bottom:3px}
+#dataLink .stamp{display:flex;align-items:center;gap:6px;font-size:12px;color:#b4d7c9;margin-bottom:3px}
 #dataLink>p{font:12px/1.7 var(--mono)}
 #files{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin:18px 0}
 #files label{margin:0}#files label:first-child{grid-column:1/-1}
 #importer{width:min(610px,94vw)}
 @media(max-width:570px){#files{grid-template-columns:1fr}}
+
+#dataLink summary{cursor:pointer;list-style:none}#dataLink summary::-webkit-details-marker{display:none}
+#dataLink summary svg:last-child{margin-left:auto}#dataLink details[open] summary svg:last-child{transform:rotate(180deg)}
+#dataLink details p{font:12px/1.7 var(--mono);padding-left:22px}
+#clusterZoom{position:absolute;z-index:2;color:#ffc099;background:#29211df7;border-color:#9e633e;padding:0 11px;font-size:12px;border-radius:18px;box-shadow:0 3px 18px #0007}
+#clusterZoom:hover{border-color:var(--brand);background:#492f22}
 </style>
 </head>
 <body>
@@ -237,6 +243,7 @@ main,header,footer,.popover,.popover strong,.popover p{min-width:0}
       </div>
     </div>
     <div id="stage"><svg id="pcb" role="group" aria-label="可拖动的原板铜路图，点选焊盘检查属性"></svg>
+      <button id="clusterZoom" hidden></button>
       <div id="tip" hidden></div>
       <div id="ghost" hidden role="status">松开以导入本地 PCB</div>
     </div>
@@ -1311,6 +1318,64 @@ const Icon=(()=>{
 
 </script>
 <script>
+// Label geometry is calculated in screen-sized units independent of PCB magnification.
+const Annotations=(()=>{
+  'use strict';
+  function layout(view,fs,marks,overview=true){
+    const [left,top,right,bottom]=view;
+    const visible=([x,y])=>x>=left&&x<=right&&y>=top&&y<=bottom;
+    const items=marks.filter(m=>visible(m.at));
+    const jobs=items.filter(m=>m.type!=='pin');
+    const dense=jobs.map(m=>jobs.filter(p=>Math.hypot(m.at[0]-p.at[0],m.at[1]-p.at[1])<5*fs))
+      .sort((a,b)=>b.length-a.length)[0]||[];
+    let cluster=null;
+    if(overview&&dense.length>=3){
+      const axes=[0,1].map(i=>dense.map(m=>m.at[i]));
+      const where=axes.map(a=>(Math.min(...a)+Math.max(...a))/2);
+      const span=axes.map(a=>Math.max(...a)-Math.min(...a));
+      const factor=Math.min(10,(right-left)*.55/Math.max(span[0],fs*2),(bottom-top)*.55/Math.max(span[1],fs*2));
+      if(factor>=1.6)cluster={where,span,factor,dense};
+    }
+    const labels=[];
+    const costs=(cx,cy,w,h,own)=>{
+      const gap=fs*.24;
+      if(cx-w/2<left+gap||cy-h/2<top+gap||cx+w/2>right-gap||cy+h/2>bottom-gap)return Infinity;
+      if(labels.some(b=>Math.abs(cx-b.x)<(w+b.w)/2+gap&&Math.abs(cy-b.y)<(h+b.h)/2+gap))return Infinity;
+      for(const p of items){
+        if(p===own&&p.type==='wire')continue;
+        const dx=Math.max(0,Math.abs(cx-p.at[0])-w/2),dy=Math.max(0,Math.abs(cy-p.at[1])-h/2);
+        if(Math.hypot(dx,dy)<(p.radius??.85)*fs)return Infinity;
+      }
+      return 0;
+    };
+    for(const m of items){
+      const [ax,ay]=m.at,[tx,ty]=m.pref;
+      if(cluster&&(dense.includes(m)||m.type==='pin'&&Math.hypot(ax-cluster.where[0],ay-cluster.where[1])<5*fs))continue;
+      const w=(.61*m.text.length+1.12)*fs,h=1.65*fs;
+      let best=Infinity,label;
+      function place(x,y){
+        const score=Math.hypot(x-tx,y-ty)+.45*Math.hypot(x-ax,y-ay);
+        if(score>=best||costs(x,y,w,h,m)===Infinity)return;
+        label={m,x,y,w,h};best=score;
+      }
+      place(tx,ty);
+      if(!label){
+        for(const r of [2.3,3,4,5.25,6.75,8.5,11]){
+          for(let i=0;i<16;i++){
+            const a=i*Math.PI/8;place(ax+Math.cos(a)*r*fs,ay+Math.sin(a)*r*fs);
+          }
+        }
+      }
+      if(label)labels.push(label);
+    }
+    return {labels,cluster};
+  }
+  return {layout};
+})();
+if(typeof module!=='undefined')module.exports=Annotations;
+
+</script>
+<script>
 // All source coordinates use mil, Y up. The reverse side is an overlay in top view.
 const Drawing=(()=>{
   'use strict';
@@ -1406,17 +1471,29 @@ const Drawing=(()=>{
     svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
     $('zoom').textContent=Math.round(scale*100)+'%';
   }
-  function reset(){scale=1;pan=[0,0];view()}
+  function reset(){if(state)render(true)}
   function focus(center,zoom){
     const [x,y,w,h]=frame;
-    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=zoom;view();
+    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=Math.min(24,zoom);render(false);
   }
   function zoom(k,c){
-    const prev=scale;scale=Math.min(16,Math.max(.55,k*prev));
+    const prev=scale;scale=Math.min(24,Math.max(.55,k*prev));
     if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
-    view();
+    render(false);
+  }
+  function locate(op,wire,others){
+    const [,,w,h]=frame;
+    if(wire){
+      const a=state.board.pins.get(op.a).center,b=state.board.pins.get(op.b).center;
+      focus(Geo.mix(a,b,.5),Math.min(14,.68*w/(Math.abs(a[0]-b[0])||1),.68*h/(Math.abs(a[1]-b[1])||1)));
+    }else{
+      const closest=Math.min(...others.filter(o=>o!==op).map(o=>Geo.dist(o.c,op.c)));
+      focus(op.c,Math.max(2.65,Math.min(18,.23*Math.min(w,h)/closest)));
+    }
   }
   function render(fit){
+    if(fit){scale=1;pan=[0,0]}
+    const lens=$('clusterZoom');lens.hidden=true;
     const {board,t,replay,cuts,wires,evidence}=state;
     const demo=board.uuid?.startsWith('demo-'),active=t?.atoms||board.atoms;
     const [x0,y0,x1,y1]=demo?[-27,-775,1403,2]:bounds(active);
@@ -1425,8 +1502,10 @@ const Drawing=(()=>{
     frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
     const selectedSet=new Set(t?.atoms||[]),colors=[gold,aqua];
     const canvas=svg.getBoundingClientRect();
-    const k=1/Math.max(.02,Math.min(canvas.width/frame[2],canvas.height/frame[3]));
-    const fs=Math.max(20*u,Math.min(39*u,12*k));
+    const k=Math.max(frame[2]/Math.max(1,canvas.width),frame[3]/Math.max(1,canvas.height))/scale;
+    const fs=(canvas.width<490?10:12)*k;
+    const center=[frame[0]+frame[2]/2+pan[0],frame[1]+frame[3]/2+pan[1]];
+    const visible=[center[0]-canvas.width*k/2,center[1]-canvas.height*k/2,center[0]+canvas.width*k/2,center[1]+canvas.height*k/2];
     let s=defs+'<g font-family="SFMono-Regular, Menlo, Consolas, monospace">';
     if(demo)s+=example();
     let bg='',pads='';
@@ -1462,25 +1541,14 @@ const Drawing=(()=>{
       for(const pass of [0,1,2])pieces.forEach((p,i)=>{
         if((p.kind==='PAD'?2:p.kind==='VIA'?1:0)===pass)s+=paint(p,i);
       });
-      let overlay='';
-      const badges=[];
-      function badge(x,y,txt,color,position=1){
-        const W=(.61*txt.length+1.12)*fs,H=1.65*fs;
-        let cx=x,cy=y;
-        for(let j=0;j<10;j++){
-          if(!badges.some(b=>Math.abs(cx-b.x)<(W+b.w)/2+3*u&&Math.abs(cy-b.y)<H+3*u))break;
-          cy+=position*(H+5*u);
-          if(cy>frame[1]+frame[3]-H/2||cy<frame[1]+H/2){cy=y;position*=-1}
-        }
-        badges.push({x:cx,y:cy,w:W});
-        return rect(cx-W/2,cy-H/2,W,H,'#0d1b1dee',.4*fs,color,1.25*u)+label(cx,cy+fs*.34,txt,fs,color);
-      }
+      let overlay='',leaders='',tags='';
+      const marks=[];
       for(const [i,c] of cuts.entries()){
         if(!(c.l&layers))continue;
         const [x,y]=xy(c.c),r=fs*.58;
-        overlay+=dot([x,y],r*1.43,'#371f22',red,2.6*u)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
+        overlay+=dot([x,y],r*1.43,'#371f22',red,.14*fs)+line('M'+(x-r*.58)+' '+(y-r*.58)+'l'+r*1.16+' '+r*1.16+'m0 '+(-r*1.16)+'l'+(-r*1.16)+' '+r*1.16,red,fs*.17);
         const off=(i%2===0&&cuts.length>1?-1:1)*fs*2.46;
-        overlay+=badge(x+off,y,'×'+(c.step||i+1),red);
+        marks.push({at:[x,y],pref:[x+off,y],type:'cut',text:'×'+(c.step||i+1),color:red,radius:.93});
       }
       for(const [i,j] of wires.entries()){
         if(!(j.l&layers))continue;
@@ -1489,9 +1557,11 @@ const Drawing=(()=>{
         const mid=[(a[0]+b[0])/2-v*dy/d,(a[1]+b[1])/2+v*dx/d];
         const curve='M'+a+' Q'+mid+' '+b,highlight=!evidence?.connected||wireSet.has(i);
         s+='<g pointer-events="none" opacity="'+(highlight?1:.18)+'">'+line(curve,'#151527bf',fs*.75)+line(curve,'#9768e8',fs*.435)+line(curve,'#d9c5ff',fs*.22);
-        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',3*u)+dot(p,fs*.17,'#fff');
+        for(const p of [a,b])s+=dot(p,fs*.5,purple,'#281f3d',.18*fs)+dot(p,fs*.17,'#fff');
         s+='</g>';
-        overlay+=badge((a[0]+b[0]+2*mid[0])/4,(a[1]+b[1]+2*mid[1])/4,'W'+j.step,purple);
+        const f=demo&&wires.length===1 ? .34 : .5;
+        const at=a.map((z,k)=>(1-f)**2*z+2*f*(1-f)*mid[k]+f*f*b[k]);
+        marks.push({at,pref:at,type:'wire',text:'W'+j.step,color:purple,radius:.4});
       }
       const showPins=t.pins.filter(p=>p.l&layers);
       for(const p of showPins){
@@ -1508,19 +1578,37 @@ const Drawing=(()=>{
         }else if(p.l===3&&(y<y0+.23*h||y>y1-.23*h)){
           tx=x;ty=y+(y<y0+.23*h?-1:1)*far;
         }
-        const lift=ty<y?-1:1;
-        const tag=badge(tx,ty,p.pin,major?'#ffffff':'#c1dbd6',lift);
-        const end=badges.at(-1);
-        overlay+=line('M'+x+' '+y+'L'+end.x+' '+end.y,'#d0ece69c',1.5*u)+tag;
+        marks.push({at:[x,y],pref:[tx,ty],type:'pin',text:p.pin,color:major?'#fff':'#c1dbd6',
+          radius:Math.max(.45,Math.min(4,Math.min(p.w,p.h)/2/fs))});
       }
-      s+='<g pointer-events="none">'+overlay+'</g>';
+      const {labels,cluster}=Annotations.layout(visible,fs,marks,scale<2);
+      for(const {m,x,y,w,h} of labels){
+        if(Math.hypot(x-m.at[0],y-m.at[1])>.25*fs){
+          const c=m.type==='pin'?'#d0ece6a8':m.color;
+          leaders+=line('M'+m.at+'L'+x+' '+y,c,.075*fs);
+        }
+        tags+=rect(x-w/2,y-h/2,w,h,'#0d1b1df7',.4*fs,m.color,.065*fs)+label(x,y+fs*.34,m.text,fs,m.color);
+      }
+      if(cluster&&scale<23){
+        const [cx,cy]=cluster.where,[dx,dy]=cluster.span;
+        const radius=Math.max(1.75*fs,Math.hypot(dx,dy)/2+1.3*fs);
+        overlay+=dot([cx,cy],radius,'#10161a77','#ffb385',.115*fs);
+        lens.innerHTML=Icon('aim')+'放大 '+cluster.dense.length+' 步';
+        lens.hidden=false;
+        const px=(cx-visible[0])/k,py=(cy-visible[1])/k;
+        const left=px+(px>canvas.width/2?-1:1)*(radius/k+12+lens.offsetWidth/2);
+        lens.style.left=Math.max(5,Math.min(canvas.width-lens.offsetWidth-5,left-lens.offsetWidth/2))+'px';
+        lens.style.top=Math.max(6,Math.min(canvas.height-lens.offsetHeight-6,py-lens.offsetHeight/2))+'px';
+        lens.onclick=()=>focus([cx,-cy],scale*cluster.factor);
+      }
+      s+='<g pointer-events="none">'+leaders+overlay+tags+'</g>';
     }
     if(selected&&board.pins.has(selected)){
       const p=board.pins.get(selected);
       s+=dot(xy(p.center),Math.max(p.w,p.h)/2+10*u,'none','#fff',3*u);
     }
     svg.innerHTML=s+'</g>';
-    if(fit)reset();else view();
+    view();
     $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
       '<span style="color:'+red+'">'+Icon('cut')+'断点</span><span style="color:'+purple+'">'+Icon('wire')+'跨接</span>';
   }
@@ -1552,7 +1640,7 @@ const Drawing=(()=>{
   svg.onpointerup=()=>{
     if(!drag)return;
     const d=drag;drag=null;
-    if(!d.moved){if(d.pin)pick(d.pin);else closePin()}
+    if(d.moved)render(false);else if(d.pin)pick(d.pin);else closePin()
   };
   svg.onpointercancel=svg.onlostpointercapture=()=>drag=null;
   svg.onpointerleave=()=>{tip.hidden=true;$('location').textContent='拖动平移 · 滚轮缩放 · 点选焊盘'};
@@ -1563,7 +1651,7 @@ const Drawing=(()=>{
     if(drag){
       const dx=drag.x-e.clientX,dy=drag.y-e.clientY;
       if(!drag.moved&&Math.hypot(dx,dy)<4)return;
-      drag.moved=true;
+      drag.moved=true;$('clusterZoom').hidden=true;
       const m=svg.getScreenCTM().a;
       pan=[drag.pan[0]+dx/m,drag.pan[1]+dy/m];view();return;
     }
@@ -1598,7 +1686,7 @@ const Drawing=(()=>{
     for(const [k,v] of Object.entries({x:'-1000000',y:'-1000000',width:'2000000',height:'2000000',fill:'#101419'}))bg.setAttribute(k,v);
     node.prepend(bg);return node.outerHTML;
   }
-  return {draw,esc,focus,view,reset,closePin,all,snapshot};
+  return {draw,esc,locate,view,reset,closePin,all,snapshot};
 })();
 
 </script>
@@ -1710,8 +1798,10 @@ const Drawing=(()=>{
       for(const c of external.results){
         const kind=c.type==='enet'?'原版网表':'飞针文件';
         const suffix=c.aliases?.length?' · '+c.aliases.length+' 组改名':'';
-        messages.push('<div class="stamp">'+Icon('pass')+kind+'匹配 '+c.matched+' / '+c.pads+' 个焊盘'+suffix+'</div>');
-        for(const alias of c.aliases||[])messages.push('<p>'+esc(alias.pcb+' ↔ '+alias.probe)+'</p>');
+        const summary=Icon('pass')+kind+'匹配 '+c.matched+' / '+c.pads+' 个焊盘'+suffix;
+        if(!suffix)messages.push('<div class="stamp">'+summary+'</div>');
+        else messages.push('<details><summary class="stamp">'+summary+Icon('down')+'</summary>'+
+          c.aliases.map(a=>'<p>'+esc(a.pcb+' ↔ '+a.probe)+'</p>').join('')+'</details>');
       }
     }
     if(change){
@@ -1850,8 +1940,9 @@ const Drawing=(()=>{
     const isW=+row.dataset.wire,arr=isW?wires:cuts,op=(isW?chosen.wires:chosen.cuts)[+row.dataset.index];
     if(el.classList.contains('stepMain')){
       clearTrace();Drawing.all();Drawing.draw(board,result.t,replay,cuts,wires,false);
-      const pos=isW?Geo.mix(board.pins.get(op.a).center,board.pins.get(op.b).center,.5):op.c;
-      Drawing.focus(pos,isW?1.4:2.65);return;
+      Drawing.locate(op,isW,chosen.cuts);
+      if(matchMedia('(max-width:850px)').matches)$('stage').scrollIntoView({block:'center'});
+      return;
     }
     const j=arr.indexOf(op);if(j===-1)arr.push(op);else arr.splice(j,1);
     cuts.sort((a,b)=>chosen.cuts.indexOf(a)-chosen.cuts.indexOf(b));
@@ -1953,7 +2044,7 @@ const Drawing=(()=>{
     }
   });
   if(official)scenario.value='real';
-  if(collection.size)scenario.value='case-joy';
+  if(collection.size)scenario.value='case-irDock';
   load();
 })();
 
