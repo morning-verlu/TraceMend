@@ -1,23 +1,41 @@
 const BoardFile = ((G) => {
   'use strict';
   const check=(ok,msg)=>{if(!ok)throw Error(msg)};
+  // Replay the per-document change log before interpreting objects. A deleted
+  // via is not a zero-diameter via. Never substitute an empty shape.
   function docs(text){
-    let current;
-    const out=[];
+    let current,client;
+    const all=new Map();
     for(const [line,s0] of text.split(/\r?\n/).entries()){
       const s=s0.trim();
       if(!s)continue;
       const j=s.indexOf('||');
       check(j>0,'记录格式错误，第 '+(line+1)+' 行');
-      const {type,id}=JSON.parse(s.slice(0,j)),v=JSON.parse(s.slice(j+2).replace(/\|$/,'')||'{}');
+      const {type,id,ticket}=JSON.parse(s.slice(0,j));
+      const raw=s.slice(j+2).replace(/\|$/,'');
+      const v=raw===''?'':JSON.parse(raw);
       if(type==='DOCHEAD'){
-        current={...v,rows:[]};out.push(current);
-      }else{
-        check(current,'缺少 DOCHEAD');
-        current.rows.push({type,id,v:v||{}});
+        check(v&&v.docType,'文档头缺少类型');
+        client=v.client||'';
+        const key=v.uuid?JSON.stringify([v.docType,v.uuid]):'unkeyed'+line;
+        if(!all.has(key))all.set(key,{...v,latest:new Map()});
+        current=all.get(key);continue;
       }
+      check(current,'缺少 DOCHEAD');
+      check(type!=='DELETE_DOC','文档有删除标记，请使用清理后的工程副本');
+      if(ticket!=null)check(Number.isSafeInteger(ticket)&&ticket>=0,'无效的记录版本');
+      check(v===''||(v&&typeof v==='object'),'无效的对象记录');
+      const key=id==null?'row'+line:JSON.stringify([type,id]);
+      const old=current.latest.get(key);
+      if(old){
+        check(old.ticket!=null&&ticket!=null,'缺少版本号的重复记录 '+id);
+        if(ticket<old.ticket||(ticket===old.ticket&&client>old.client))continue;
+        if(ticket===old.ticket&&client===old.client)
+          check(JSON.stringify(old.v)===JSON.stringify(v),'同版本内容冲突 '+id);
+      }
+      current.latest.set(key,{type,id,ticket,client,v});
     }
-    return out;
+    return [...all.values()].map(({latest,...header})=>({...header,rows:[...latest.values()].filter(r=>r.v!=='')}));
   }
   function padShape(meta,p,part){
     check([1,2,12].includes(p.layerId),'焊盘层超出范围 '+meta.id);
@@ -130,7 +148,7 @@ const BoardFile = ((G) => {
       padIds.add(a.pin);
     }
     for(const name of nets){
-      if(protectedNets.has(name)||/(?:GND|VCC|VDD|VEE|VBAT|VBUS|VSS|VIN|VOUT|USB|HDMI|MIPI|DDR|PCIE|SWCLK|SWDIO|CLOCK|CLK|XTAL|^X(?:IN|CIN|OUT)|NRST|RESET|^[-+]|\d+V\d*|_D[PNM]$)/i.test(name))
+      if(protectedNets.has(name)||/(?:GND|VCC|VDD|VEE|VBAT|VBUS|VSS|VIN|VOUT|VLED|VISO|CHASSIS|VREF|AGND|BAT_|CAN[0-9]*_[HL]$|_DP$|_DM$|BCLK|^BCK$|_CLK|^RST$|USB|HDMI|MIPI|DDR|PCIE|SWCLK|SWDIO|CLOCK|CLK|XTAL|^X(?:IN|CIN|OUT)|NRST|RESET|^[-+]|\d+V\d*|_D[PNM]$)/i.test(name))
         deny(name,'电源、时钟、复位、高速或受约束网络');
     }
     check(nets.size>0,'没有可识别的焊盘网络');

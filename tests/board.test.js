@@ -46,3 +46,22 @@ test('pours and explicit net constraints exclude the target even on generic net 
   const net=JSON.stringify(['NET','P402']);
   assert.match(parse(append('NET',net,{differentialName:'pair'})).excluded.get('P402'),/受约束/);
 });
+test('apply newer tickets and tombstones before reconstructing copper',()=>{
+  const row=(ticket,v)=>'{"type":"VIA","ticket":'+ticket+',"id":"stale"}||'+v+'|';
+  const original='{"viaDiameter":24,"centerX":600,"centerY":100,"netName":"P402"}';
+  for(const gone of ['','""']){
+    const src=Lab()+'\n'+row(8,original)+'\n'+row(10,gone)+'\n'+row(9,original);
+    assert(!parse(src).atoms.some(p=>p.id==='stale'));
+    assert(parse(src+'\n'+row(11,original)).atoms.some(p=>p.id==='stale'));
+  }
+  assert.throws(()=>parse(Lab()+'\n'+row(1,'')+'\n'+row(1,original)),/冲突/);
+});
+test('the smaller document client wins a same-ticket conflict independent of order',()=>{
+  const group=(client,x)=>'{"type":"DOCHEAD"}||'+JSON.stringify({uuid:'demo-branch',docType:'PCB',client})+'|\n'+
+    '{"type":"VIA","id":"z","ticket":4}||'+JSON.stringify({centerX:x,centerY:100,viaDiameter:24})+'|';
+  for(const rows of [[group('aa',20),group('zz',40)],[group('zz',40),group('aa',20)]]){
+    const v=parse([Lab(),...rows].join('\n')).atoms.find(p=>p.id==='z');
+    assert.equal(v.pts[0][0],20);
+  }
+  assert.throws(()=>parse(append('DELETE_DOC','id',{})),/删除标记/);
+});
