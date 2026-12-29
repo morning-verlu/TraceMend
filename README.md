@@ -1,71 +1,87 @@
 # TraceMend · 救板台
 
-#嘉立创EDA AI生态热身赛
+#嘉立创EDA AI生态热身赛　·　工具生态赛道
 
-已经打样的板子上，要把一盏指示灯换到另一根 GPIO，排针还得保持原样。怎么知道哪段线不能动？
+**板子已经打样，指示灯要换 GPIO，排针还得保持原样。断开哪段铜线？漏看一条背面旁路，会把哪两根信号连起来？**
 
-TraceMend 从嘉立创 EDA 专业版的原板文件中读取铜线、焊盘和过孔，计算哪些断开与跨接组合能保留其余支路。跳过一步，就能看到哪些焊盘意外连通或断开。它还会选出能区分这些结果的最少焊盘对，并列出靠通断数据分不清的遗漏。
+[下载离线工作台](https://github.com/morning-verlu/TraceMend/raw/refs/heads/main/dist/TraceMend.html)　[试用任务](docs/试用任务.md)　[目标验收表](docs/验收表.md)　[跨工程验证](docs/跨工程验证.md)
 
-参赛方向为工具生态赛道。项目在本机运行，无需调用模型或提供 API 密钥。
+![由命令行直接生成的指示灯改接方案。从 R4.2 改接到 J2.3 所在网络，原来的排针支路仍保持连通。](docs/preview.svg)
 
-[目标验收表](docs/验收表.md) · [官方工程复现实验](docs/复现实验.md) · [16 次请求的结果](docs/ra6e2.csv) · [独立试用任务](docs/试用任务.md)
+只读打开嘉立创 EDA 专业版 PCB。给出目标焊盘，或导入改版后的原理图网表。TraceMend 从焊盘、铜线、过孔重建局部连接，寻找满足限制的断点和跨接组合，逐对复算，再帮你查漏做了哪一步。全部在本机运行，无需账号、模型或密钥。
 
-## 30 秒试用
+## 先试一个故意做错的例子
 
-[下载单文件 TraceMend.html](https://github.com/morning-verlu/TraceMend/raw/refs/heads/main/dist/TraceMend.html)，保存后用浏览器打开。也可下载仓库后打开 index.html。导入自己的文件时数据留在本机。
+将单文件 HTML 保存到本机，用浏览器打开。下载整个仓库后也可以直接打开 `index.html`。
 
-1. 第一例选择「模拟漏断」，观察 10 对焊盘中 6 对意外连通。
-2. 切换「背面有旁路」，再选「模拟漏断」。点「查看误连路径」追踪过孔和底层走线，再选「漏步反查」。三种遗漏都能解释读数。
-3. 选「断点受限」，点「最多允许 2 个断点并重算」，再展开「为什么至少需要 2 个断点？」。新方案保留了锁定段，代价是要接窄焊盘。
-4. 真实文件可从「打开 PCB」导入单张 .epcb2，在「改接条件」中设定源、目标和约束。导出的 JSON 中 best 是原方案，replay 是当前勾选状态。
+1. 从左上角切换到 **02　背面有旁路**，选「模拟漏断」。10 对焊盘只剩 4 对符合要求。
+2. 点「查看误连路径」。跟着高亮走线，看信号怎样经过跨接、两个过孔和背面走线，回到原来的网络。
+3. 点「漏步反查」。3 种漏法会产生完全相同的通断结果。根据这次模拟的操作记录，先选「×1 漏做」，再选「×2 已做」，就只剩一种解释。删除其中一条确认，其他解释重新出现。
+4. 换到 **06　双支路换脚**。4 个断点加 4 条跨接，共 256 种操作组合。漏掉第一处断点，有 66 种组合与读数相符。展开列表可逐项查看。
 
-工作台可直接点选焊盘、拖动画布、切换图层、定位步骤，支持导出 JSON、当前 SVG 和打印复核单。按 1 至 4 选择回放状态，0 复位视角，F 隐藏侧栏。底层虚线按顶视方向投影。
+| 你想检查什么 | 在工作台怎样做 |
+| --- | --- |
+| 改接后还有哪些原始支路 | 选 01，切换「原板」与「改接后」。点「逐对核对」中的焊盘对追踪铜路 |
+| 这段线动不了怎么办 | 点步骤正文，保留这段走线并重算。跨接步骤可指定禁接焊盘。点「撤销上次」恢复 |
+| 为什么至少需要两处断点 | 选 04，放宽断点上限后展开步骤下方的独立路径证明 |
+| 怎样导入设计变更 | 选 05 查看两脚交换。自己的工程从「打开 PCB」分别指定原版和新版网表 |
+| 怎么给同事复查 | 导出 JSON 记录、当前视图 SVG 或打印复核单。分享前检查坐标、网络名及器件位号 |
 
-## 当前范围
+拖动平移，滚轮缩放，点焊盘可改目标。密集区域可一键放大，点击比例数字恢复。按 1 至 4 切换回放，0 适应画布，F 收起侧栏，? 查看帮助。底层虚线按顶视投影。
 
-- 只读解析真实文件夹式 `.eprj3` 工程的 `pcb/*.epcb2`，保留源对象 ID、图层和坐标。
-- 对低速信号的单脚改接、两脚互换，给出受约束的候选方案。保留分支，显式检查旁路。
-- 原板已经断路或数据不足时停止，走线被锁定时避开该段。阻止已识别的电源、地、差分对等敏感网络。
-- 在本地重算，提供可以独立复验的测试、命令行输出和交互视图。
+## 能验证到哪一步
 
-工作范围限设计文件内的连接关系。目标由设计者指定，软件不判断更改电路功能是否合理。推演不代替实板测量、工艺审查或电气安全评估。
-
-## 本地试用
-
-下载仓库并解压，或执行 `git clone https://github.com/morning-verlu/TraceMend.git` 后进入 `TraceMend` 目录。使用 Node.js 20 及以上，无需安装其他依赖。每条命令都可单独运行，结果写入标准输出。
-
-| 案例 | 命令 | 预期结果和退出码 |
+| 数据 | 在指定输入下得到的结果 | 可复算证据 |
 | --- | --- | --- |
-| A · 指示灯单脚改接 | `node cli.js demo:branch move R4.2 J2.3` | 1 断 1 接，保住排针，10 对符合目标，反查需 2 对。0 |
-| B · 排针换脚 | `node cli.js demo:branch swap J2.2 J2.3` | 2 断 2 接，12 种通断状态，反查需 4 对。0 |
-| C · 旁路超限 | `node cli.js demo:loop move R4.2 J2.3 --max=1` | NO_PLAN。2 |
-| D · 放宽上限 | `node cli.js demo:loop move R4.2 J2.3` | 2 断 1 接，8 个操作组合只产生 4 种通断状态。0 |
-| E · 误选地线 | `node cli.js demo:branch move R4.2 C1.2` | REFUSED，说明保护原因。1 |
-| F · 锁定后禁接 | `node cli.js demo:locked move R4.2 J2.3 --block=U1.14` | NO_PLAN。2 |
+| 嘉立创公开 RA6E2 的 4 张 PCB | 已布线两版共 8 项假设变更、104 种操作组合。另两张未布线文件的 8 次请求被拒绝 | [实验说明](docs/复现实验.md) · [结果](docs/ra6e2.csv) |
+| 5 个社区仓库的 7 张 PCB | 7 项假设变更、352 种操作组合。3 份原版网表和 3 份飞针文件另作对照 | [输入来源](scripts/boards.json) · [结果](docs/community.csv) |
+| 同一批社区案例的穷举对照 | 枚举 4,452 组候选断点，最少断点下的全部可行集合和首选得分与搜索结果一致 | [对照算法](scripts/baseline.js) · [分项记录](docs/baseline.json) |
 
-复制以下命令复现正常路径和自动测试。
+合计 456 个完整或漏步组合，矢量接触图与 1 mil、0.5 mil 栅格逐对一致。15 个完整组合符合目标，441 个遗漏组合均不符合。三种计算共用解析器和原始轮廓。上述数字是固定样本的回归结果，未估计对任意工程的支持率。
+
+**边界**　仅推演两组已确认低速信号的理想连接关系。敏感网络、原板开路、无法唯一解释的输入会触发保护，仍须设计者确认信号用途。候选仅来自满足条件的外层直线。未验证相邻覆铜、装配、阻焊、线长可行性、电气兼容或实物返修。请勿据图直接操作。
+
+## 运行命令行与自动测试
+
+需要 Node.js 20 或以上版本。无需安装第三方库。
 
 ```sh
-node cli.js demo:branch move R4.2 J2.3
-node cli.js demo:branch swap J2.2 J2.3
-node cli.js demo:loop move R4.2 J2.3
+git clone https://github.com/morning-verlu/TraceMend.git
+cd TraceMend
 npm test
+node cli.js demo:branch move R4.2 J2.3
+node cli.js demo:fork swap R4.2 J2.3 --max=4
+node cli.js demo:branch move R4.2 J2.3 --format=svg > review.svg
 ```
 
-`move A B` 仅把 A 改归 B 所属网络，B 是网络锚点。程序可以在同一网络的其他可用焊盘跨接。`swap A B` 互换两脚所属网络。教学样本由代码生成，仅测试解析和推演，不能用来打板。
+默认输出 JSON。退出码 0 表示模型吻合或原始文件匹配，1 表示输入被拒绝或原始文件不符，2 表示在当前限制内没有方案。仅规划成功时 `--format=svg` 才输出首选方案图，调用方应先检查退出码。
 
-可选参数 `--max` 表示断点上限，可用 `--max=0`、`--max=1` 直至 `--max=4`，默认 2。`--keep=tap1,main1` 禁止选择列出的线段，`--block=U1.14,R4.2` 禁止用这些焊盘做跨接端点，`--margin=3` 设置额外净空，范围 0 到 1000 mil。线段 ID 和焊盘名必须存在，拼写错误会拒绝请求。
+| 案例 | 命令 | 预期 |
+| --- | --- | --- |
+| A · 单脚改接 | `node cli.js demo:branch move R4.2 J2.3` | 1 断 1 接，10 对符合，反查需 2 对 |
+| B · 排针互换 | `node cli.js demo:branch swap J2.2 J2.3` | 2 断 2 接，12 种通断状态 |
+| C · 旁路超限 | `node cli.js demo:loop move R4.2 J2.3 --max=1` | NO_PLAN |
+| D · 放宽上限 | `node cli.js demo:loop move R4.2 J2.3` | 2 断 1 接，8 种组合产生 4 种通断状态 |
+| E · 误选地线 | `node cli.js demo:branch move R4.2 C1.2` | REFUSED |
+| F · 锁定后禁接 | `node cli.js demo:locked move R4.2 J2.3 --block=U1.14` | NO_PLAN |
+| G · 原始网表对照 | `node cli.js demo:branch audit --enet=examples/before.enet` | CROSS_CHECK_MATCH，25 / 25 |
+| H · 自动识别新版目标 | `node cli.js demo:branch eco examples/swap.enet --enet=examples/before.enet` | MODEL_MATCH，识别 J2.2 与 J2.3 互换 |
+| I · 把新版当原版 | `node cli.js demo:branch audit --enet=examples/move.enet` | MISMATCH |
+| J · 受两条分支约束的换脚 | `node cli.js demo:fork swap R4.2 J2.3 --max=4` | 4 断 4 接，89 种通断状态，最少检查 8 对 |
 
-结果 JSON 的 `best.pairs` 是首选方案所有焊盘对的目标与计算值。`best.diagnostics` 包含最少检查对及遗漏解释。代码中的 1 表示通、0 表示断、? 表示未知。浏览器额外记录当前回放 `replay` 和模拟读数 `observation`。限制条件变化后请先点「重新计算」。
+- `move A B` 仅将 A 归入 B 的网络，实际跨接可选该网络其他可用焊盘。`swap A B` 互换两脚所属网络。教学板由代码生成，仅供推演。
+- 用实际 `pcb/*.epcb2` 替代 `demo:branch`。`--project=工程名.eprj3` 核对索引。`--enet=原版.enet` 和 `--probe=FlyingProbeTesting.json` 可一起核对。使用 `eco 新版.enet` 仅推断一次单脚改接或两脚互换。
+- `--max=0` 至 `--max=4` 指定断点上限，默认 2。`--keep=tap1,main1` 保护线段，`--block=U1.14,R4.2` 禁接焊盘，`--margin=3` 指定额外净空，范围 0 至 1000 mil。
+- `best.pairs` 保存首选方案的全部焊盘对。`best.diagnostics` 给出检查对和遗漏解释。浏览器的 `replay` 保留当前实际勾选状态，`observation` 保存读数与另行确认的步骤，`evidence` 保存当前选中的铜路证据。1 表示通、0 表示断、? 表示未知。
 
-## 复现真实工程
-
-`node scripts/real-board.js --fetch` 从[嘉立创公开示例](https://github.com/easyeda/easyeda-viewer/tree/7f63cd8ce207f8300eea9dc37fedff44d488d672/samples/RA6E2-eprj3)获取固定版本的索引和 4 张 PCB，核对文件摘要后保存在被 Git 忽略的 local 子目录，并运行回归。成功后双击 `local/RA6E2.html` 即可体验真实样本。之后运行 `node scripts/real-board.js` 可以离线复验。也可传入已经下载的原始工程目录。
+## 复现公开工程
 
 ```sh
-node cli.js local/RA6E2/pcb/PCB1.epcb2 move R4.2 H2.17 --project=local/RA6E2/RA6E2.eprj3
+node scripts/real-board.js --fetch
+node scripts/community.js --fetch
+node scripts/baseline.js
 ```
 
-试验在原始设计上提出假设变更，并不表示原板有误。两张已布线文件各做 4 项验证，另两张未布线文件应拒绝相同请求。矢量接触图与两套栅格分别重算，三者共用源文件解析及轮廓。验证范围限于软件模型，尚无实板测量。
+前两条命令从固定版本读取数据、核对摘要并执行断言。社区脚本还需系统提供 `unzip`，Windows 使用 `tar.exe`。下载完成后去掉 `--fetch` 即可断网复验。打开 `local/RA6E2.html` 和 `local/Workshop.html` 可逐项操作。这些本地文件包含第三方工程，请留在本机。公共单文件仅含原创教学案例。
 
-若要重建单文件教学版，运行 `node scripts/pack.js`。生成的 `local/TraceMend.html` 应与 `dist/TraceMend.html` 完全相同。
+`node scripts/pack.js` 生成 `local/TraceMend.html`。自动测试检查它与 `dist/TraceMend.html` 逐字节一致，也检查本文的方案图能由命令行重新生成。
