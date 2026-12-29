@@ -1,0 +1,8 @@
+Board,Pads,ENET,Probe,CutBound,Cuts,Wires,Pairs,Subsets,Distinct,Checks,FullMatches
+led,32,0,0,2,2,2,6,16,12,4,1
+key,119,0,0,2,2,2,15,16,12,4,1
+uart,93,0,93,4,4,4,15,256,96,8,1
+panel,71,0,0,2,2,2,6,16,12,4,1
+joy,66,66,0,2,2,2,15,16,12,4,1
+irDock,8,8,8,2,2,2,6,16,12,4,1
+irKey,14,14,14,2,2,2,28,16,12,4,1

@@ -690,7 +690,32 @@ if(typeof module!=='undefined')module.exports=Audit;
 // rectangular swaths, then flood-fill pixels. No use of the vector graph or its cuts.
 const PixelProof = (() => {
   'use strict';
-  function inspect(task,cuts,wires,step=1){
+  // Allocate only touched 128×32 tiles on wide boards. Linear address space
+  // still separates the two sides. BFS queue grows with the frontier only.
+  function store(W,H,sparse){
+    const size=2*W*H;
+    if(!sparse){
+      const data=new Uint8Array(size);
+      return {get:k=>data[k],set:(k,v)=>data[k]=v,fill:(a,b)=>data.fill(1,a,b),bytes:()=>size};
+    }
+    const stride=Math.ceil(W/128),tiles=new Array(stride*Math.ceil(2*H/32));
+    let count=0;
+    function get(k){
+      const x=k%W,y=Math.floor(k/W),t=tiles[(y>>5)*stride+(x>>7)];
+      return t?t[((y&31)<<7)+(x&127)]:0;
+    }
+    function set(k,v){
+      const x=k%W,y=Math.floor(k/W),key=(y>>5)*stride+(x>>7);
+      if(!tiles[key]){
+        if(!v)return;
+        if(++count>8192)throw Error('本次栅格需要超过 32 MiB 铜区缓存，请缩小范围');
+        tiles[key]=new Uint8Array(4096);
+      }
+      tiles[key][((y&31)<<7)+(x&127)]=v;
+    }
+    return {get,set,fill(a,b){for(let k=a;k<b;k++)set(k,1)},bytes:()=>count*4096};
+  }
+  function inspect(task,cuts,wires,step=1,forceTiles=false){
     if(![0.5,1,2].includes(step))throw Error('栅格步长无效');
     const atoms=task.atoms;
     const lo=j=>Math.floor(Math.min(...atoms.map(p=>p.box[j]))/step)-3;
@@ -698,8 +723,14 @@ const PixelProof = (() => {
     const W=Math.ceil(Math.max(...atoms.map(p=>p.box[2]))/step)-x0+4;
     const H=Math.ceil(Math.max(...atoms.map(p=>p.box[3]))/step)-y0+4;
     const size=W*H;
-    if(size>12000000)throw Error('超出独立复算的图幅上限，请缩小范围');
-    const grid=new Uint8Array(size*2);
+    if(!Number.isSafeInteger(size)||size>256000000||W>200000||H>200000)throw Error('超出独立复算的图幅上限，请缩小范围');
+    const tiled=forceTiles||size>6000000;
+    const grid=store(W,H,tiled);
+    let scans=0;
+    function budget(n){
+      scans+=n;
+      if(scans>45000000)throw Error('超出单次栅格扫描预算，请缩小范围');
+    }
     const local=([x,y])=>[x/step-x0,y/step-y0];
     const at=(p,l)=>{const [x,y]=local(p);return Math.round(x)+Math.round(y)*W+(l===2?size:0)};
     const links=new Map();
@@ -722,15 +753,25 @@ const PixelProof = (() => {
               if((v>y)!==(b>y))xs.push(u+(a-u)*(y-v)/(b-v));
             }
             xs.sort((a,b)=>a-b);
-            for(let k=1;k<xs.length;k+=2)grid.fill(1,base+y*W+Math.ceil(xs[k-1]),base+y*W+1+Math.floor(xs[k]));
+            for(let k=1;k<xs.length;k+=2){
+              const from=base+y*W+Math.ceil(xs[k-1]),to=base+y*W+1+Math.floor(xs[k]);
+              budget(to-from);grid.fill(from,to);
+            }
           }
         }else{
           for(let i=0;i<Math.max(1,xy.length-1);i++){
             const [a,b]=xy[i],[u,v]=xy[i+1]||xy[i],dx=u-a,dy=v-b,d2=dx*dx+dy*dy;
             for(let y=Math.ceil(Math.min(b,v)-r);y<=Math.max(b,v)+r;y++){
-              for(let x=Math.ceil(Math.min(a,u)-r);x<=Math.max(a,u)+r;x++){
+              // Limit the horizontal scan to the y-band that can be within r
+              // of the segment, including both rounded ends.
+              const low=dy?(y-r-b)/dy:0,high=dy?(y+r-b)/dy:1;
+              const clamped=z=>Math.max(0,Math.min(1,z));
+              const x1=a+dx*clamped(low),x2=a+dx*clamped(high);
+              const xmin=Math.ceil(Math.min(x1,x2)-r-1e-7),xmax=Math.floor(Math.max(x1,x2)+r+1e-7);
+              budget(xmax-xmin+1);
+              for(let x=xmin;x<=xmax;x++){
                 const t=d2?Math.min(1,Math.max(0,((x-a)*dx+(y-b)*dy)/d2)):0;
-                if((x-a-t*dx)**2+(y-b-t*dy)**2<=r*r)grid[base+y*W+x]=1;
+                if((x-a-t*dx)**2+(y-b-t*dy)**2<=r*r)grid.set(base+y*W+x,1);
               }
             }
           }
@@ -751,17 +792,25 @@ const PixelProof = (() => {
       for(let y=Math.max(1,Math.floor(cy-e));y<=Math.min(H-2,cy+e);y++)
         for(let x=Math.max(1,Math.floor(cx-e));x<=Math.min(W-2,cx+e);x++){
           if(Math.abs((x-cx)*dx+(y-cy)*dy)*step<=3&&Math.abs((x-cx)*dy-(y-cy)*dx)*step<=p.r+1)
-            grid[(p.l===2?size:0)+y*W+x]=0;
+            grid.set((p.l===2?size:0)+y*W+x,0);
         }
     }
     for(const w of wires)bridge(pins.get(w.a),pins.get(w.b));
-    for(const [id,k] of pins)if(!grid[k])throw Error('栅格采样遗漏焊盘 '+id);
-    const queue=new Int32Array(size*2);
+    for(const [id,k] of pins)if(!grid.get(k))throw Error('栅格采样遗漏焊盘 '+id);
+    let queue=new Int32Array(2048);
     let color=1;
     for(const start of pins.values()){
-      if(grid[start]!==1)continue;
+      if(grid.get(start)!==1)continue;
       color++;let head=0,tail=0;
-      function visit(k){if(grid[k]===1){grid[k]=color;queue[tail++]=k}}
+      function visit(k){
+        if(grid.get(k)!==1)return;
+        grid.set(k,color);
+        if(tail===queue.length){
+          if(head>tail/2){queue.copyWithin(0,head,tail);tail-=head;head=0}
+          else{const grown=new Int32Array(queue.length*2);grown.set(queue);queue=grown}
+        }
+        queue[tail++]=k;
+      }
       visit(start);
       while(head<tail){
         const k=queue[head++];
@@ -772,10 +821,10 @@ const PixelProof = (() => {
     const pairs=[];
     const names=[...pins.keys()];
     for(let j=0;j<names.length;j++)for(let i=j+1;i<names.length;i++){
-      const a=names[j],b=names[i],is=grid[pins.get(a)]===grid[pins.get(b)],want=task.target.get(a)===task.target.get(b);
+      const a=names[j],b=names[i],is=grid.get(pins.get(a))===grid.get(pins.get(b)),want=task.target.get(a)===task.target.get(b);
       pairs.push({a,b,is,want,ok:is===want});
     }
-    return {stepMil:step,width:W,height:H,ok:pairs.every(p=>p.ok),pairs};
+    return {stepMil:step,width:W,height:H,tiled,gridBytes:grid.bytes(),ok:pairs.every(p=>p.ok),pairs};
   }
   return {inspect};
 })();
@@ -790,7 +839,7 @@ const Probes=(()=>{
   function build(t,plan,connect){
     const {cuts,wires,pairs}=plan;
     const n=cuts.length+wires.length;
-    if(n>4)return {available:false,reason:'操作超过 4 步，未枚举遗漏组合'};
+    if(n>8)return {available:false,reason:'操作超过 8 步，未枚举遗漏组合'};
     const ops=cuts.map((_,i)=>'×'+(i+1)).concat(wires.map((_,i)=>'W'+(i+1)));
     const groups=new Map();
     for(let mask=0;mask<1<<n;mask++){
@@ -812,7 +861,7 @@ const Probes=(()=>{
       const rank=score(a)+score(b);
       if(!columns.has(key)||rank<columns.get(key).rank)columns.set(key,{i,rank});
     });
-    if(columns.size>16)return {available:false,reason:'相互独立的观测列过多，未做最少对数搜索'};
+    if(columns.size>16)return {available:false,reason:'不同的观测列过多，未做最少对数搜索'};
     const options=[...columns.values()].sort((a,b)=>a.rank-b.rank||a.i-b.i);
     const code=(row,choices)=>choices.map(i=>row[i]).join('');
     function search(start,count,pick){
@@ -1559,6 +1608,12 @@ const Drawing=(()=>{
   const $=id=>document.getElementById(id),esc=Drawing.esc;
   const scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')],tabs=[...document.querySelectorAll('[role=tab]')];
   const official=typeof LocalExample==='undefined'?null:LocalExample;
+  const collection=new Map((typeof LocalBoards==='undefined'?[]:LocalBoards).map(p=>['case-'+p.key,p]));
+  if(collection.size){
+    const group=document.createElement('optgroup');group.label='公开工程 · 假设变更';
+    for(const [key,item] of collection)group.append(new Option(item.title,key));
+    scenario.prepend(group);
+  }
   if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
   let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
@@ -1584,6 +1639,10 @@ const Drawing=(()=>{
   const put=values=>{for(const id of ids)$(id).value=values[id];updateLabel()};
   function defaults(){
     const k=scenario.value;
+    if(collection.has(k)){
+      const r=collection.get(k).request;
+      return {from:change?.from||r.from,to:change?.to||r.to,type:r.mode,limit:String(r.maxCuts),margin:'3',keep:'',block:''};
+    }
     const pins=[...board.pins.values()];
     const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
     const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
@@ -1592,15 +1651,17 @@ const Drawing=(()=>{
   }
   function load(){
     const k=scenario.value;
-    board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
-    external=k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
-    change=k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;
+    const loaded=collection.get(k);
+    board=loaded?BoardFile.parse(loaded.pcb,loaded.index):k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
+    external=loaded?Audit.verify(board,loaded):k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
+    if(external)Audit.requireMatch(external);
+    change=loaded?.target?Audit.infer(board,loaded.target):k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;
     const sorted=[...board.pins.values()].sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true}));
     const opts=sorted.map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
     $('from').innerHTML=$('to').innerHTML=opts;put(defaults());
-    $('projectName').textContent=k==='file'?board.name:titles[k];
-    sourceTag=k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
-    $('source').textContent=sourceTag+'   /   '+(k==='file'||k==='real'?board.name:'TM–16');
+    $('projectName').textContent=loaded?.title||(k==='file'?board.name:titles[k]);
+    sourceTag=loaded?'公开工程 · 假设改版':k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
+    $('source').textContent=sourceTag+'   /   '+(loaded?loaded.repo.split('/')[1]:k==='file'||k==='real'?board.name:'TM–16');
     $('boardInfo').textContent=board.parts+' 个器件　·　'+board.nets.size+' 个网络　·　'+board.pins.size+' 个联网焊盘';
     Drawing.all();calculate();
   }
@@ -1622,7 +1683,7 @@ const Drawing=(()=>{
     const inferred=change&&change.from===from&&change.to===to&&change.mode===type;
     const req={mode:type,from,to,keep:list(keep),noSolder:list(block),maxCuts:Number(limit),margin:Number(margin)};
     if(inferred)req.differences=change.differences;
-    const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
+    const led=!collection.has(scenario.value)&&scenario.value!=='file'&&from==='R4.2'&&!swap;
     $('headline').textContent=inferred?(swap?'网表改版 · 互换两脚':'网表改版 · 单脚改接'):swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
     $('subtitle').textContent=swap?'仅交换这两个焊盘，其余连接保持原样。':'仅移动 '+from+'，保留其余焊盘的连接。';
     function end(p,which,c){
@@ -1691,7 +1752,7 @@ const Drawing=(()=>{
       const code=values.map(el=>el.value).join(''),possible=Probes.identify(d,code);
       const names=possible.map(m=>m.length?'漏 '+m.join('、'):'全部完成');
       const note=possible.length===0?'没有相符组合，请核对输入或考虑模型以外的原因。':
-        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.join(' / ');
+        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.slice(0,5).join(' / ')+(names.length>5?' 等，完整列表见 JSON':'');
       $('verdict').textContent=note;
       report.observation={source:'simulated',code,possibleOmissions:possible};
     }
@@ -1892,6 +1953,7 @@ const Drawing=(()=>{
     }
   });
   if(official)scenario.value='real';
+  if(collection.size)scenario.value='case-joy';
   load();
 })();
 

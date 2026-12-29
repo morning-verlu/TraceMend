@@ -1,0 +1,266 @@
+[
+  {
+    "key": "led",
+    "title": "LED 阵列",
+    "repo": "Aye10032/github-history-3d",
+    "commit": "826759103c1a607c82307c167ed92c7dbb8f31aa",
+    "pins": [
+      "D1.2",
+      "D2.2"
+    ],
+    "expected": [
+      [
+        "D1.2",
+        "R2.1"
+      ],
+      [
+        "D2.2",
+        "R1.1"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/LED-Board/pcb/PCB1.epcb2",
+        "size": 204996,
+        "sha256": "46cb3b159133746a4a07c867aacb3657ab09ac8300b73ce168bea2e2e2d3cbe0"
+      },
+      "index": {
+        "path": "hardware/LED-Board/LED-Board.eprj3",
+        "size": 1923,
+        "sha256": "c99fe8753eae57088764923bd0fa3c49abd6ca5819120538770790fe0356a20e"
+      }
+    }
+  },
+  {
+    "key": "key",
+    "title": "移位寄存器按键",
+    "repo": "foggystar/KeyBoard",
+    "commit": "a8ea136fa2e6eac4682dbea1ef44b6ee05c239dd",
+    "pins": [
+      "U2.11",
+      "U2.12"
+    ],
+    "expected": [
+      [
+        "U2.11",
+        "R2.2",
+        "SW2.4"
+      ],
+      [
+        "U2.12",
+        "R1.2",
+        "SW1.4"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "PCB/移位寄存器实验/pcb/PCB1.epcb2",
+        "size": 599305,
+        "sha256": "545ea8b6880d693970e7f33672926fe0a4c66160e933c0eaac7bc69f9847148b"
+      },
+      "index": {
+        "path": "PCB/移位寄存器实验/移位寄存器实验.eprj3",
+        "size": 2593,
+        "sha256": "d73258085897c10eed3be3aaa71d3fa0837b57edd50844eac0e31c2ce824b0f0"
+      }
+    }
+  },
+  {
+    "key": "uart",
+    "title": "串口分支换脚",
+    "repo": "linbing-wolf/optochess-v2",
+    "commit": "0b7201566e17079657862ab1f96077132516a645",
+    "pins": [
+      "D1.1",
+      "D1.2"
+    ],
+    "expected": [
+      [
+        "D1.1",
+        "J1.3",
+        "R2.2"
+      ],
+      [
+        "D1.2",
+        "J1.1",
+        "R1.2"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/optochess-v2-r12/pcb/pcb1.epcb2",
+        "size": 3273390,
+        "sha256": "618a4d10daf959e62837ae4e144c272c83808ca34382a3d5d58a2ce4db11d2f7"
+      },
+      "index": {
+        "path": "hardware/optochess-v2-r12/optochess-v2.eprj3",
+        "size": 2696,
+        "sha256": "de119215026578f53b82f613ac96a428d1f3e0b5d374fcdcdd210f70ea403d37"
+      },
+      "archive": {
+        "path": "releases/r12/optochess-r12-gerber.zip",
+        "size": 306095,
+        "sha256": "d8545d6a4e140ff765ce48cc29a05d60a74128c27f4bbc93f0932d2fd79c367e"
+      }
+    }
+  },
+  {
+    "key": "panel",
+    "title": "返回与菜单键",
+    "repo": "Irislea-miltheus/AsterRelay",
+    "commit": "554da8e649d4b8d66dc15cd8bdcf56f4801e4980",
+    "pins": [
+      "U1.U1B11",
+      "U1.U1B12"
+    ],
+    "expected": [
+      [
+        "U1.U1B11",
+        "S2.S21"
+      ],
+      [
+        "U1.U1B12",
+        "S3.S31"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/V1I/AsterRelay-Base-V1I/pcb/PCB2.epcb2",
+        "size": 380113,
+        "sha256": "6a7454d405423d56f5df15ae5f230f6817ca772a1ee630d79ce10e980308fa61"
+      },
+      "index": {
+        "path": "hardware/V1I/AsterRelay-Base-V1I/AsterRelay-Base-V1I.eprj3",
+        "size": 2829,
+        "sha256": "7a1f49f0ce2b9b71e53a2adec5bc4402d7fa91974a4389a178545764a8e21f83"
+      }
+    }
+  },
+  {
+    "key": "joy",
+    "title": "摇杆左右键",
+    "repo": "spinnyballs/KEY_N_DOCK",
+    "commit": "790d0cf2b33b3f068a541736412c989c2b09bf4a",
+    "pins": [
+      "R203.2",
+      "R204.2"
+    ],
+    "expected": [
+      [
+        "R203.2",
+        "C214.1",
+        "J201.5"
+      ],
+      [
+        "R204.2",
+        "C213.1",
+        "J201.6"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/dock_pcb_final/jlceda/project/pcb/dock_ui_pcb.epcb2",
+        "size": 382558,
+        "sha256": "37552173e457ecda1d6a72342c5f2976770fe69042785b5346d247e8cf2a3161"
+      },
+      "index": {
+        "path": "hardware/dock_pcb_final/jlceda/project/KND dock_final.eprj3",
+        "size": 3432,
+        "sha256": "c72e34946f1a1286c0ef6f7544a2a3ccca70be28ec8f9f5e602a0c1afaf56c83"
+      },
+      "enet": {
+        "path": "hardware/dock_pcb_final/exports/dock_ui_sch.enet",
+        "size": 67389,
+        "sha256": "e8e5249cb938da03c944057df6c417bd0e5f1543d2c8cf6c0d89fbf0a060d90c"
+      }
+    }
+  },
+  {
+    "key": "irDock",
+    "title": "红外底座引脚",
+    "repo": "spinnyballs/KEY_N_DOCK",
+    "commit": "790d0cf2b33b3f068a541736412c989c2b09bf4a",
+    "pins": [
+      "J_IR.3",
+      "J_IR.4"
+    ],
+    "expected": [
+      [
+        "J_IR.3",
+        "D101.1"
+      ],
+      [
+        "J_IR.4",
+        "D101.2"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/dev_board_mod/jlceda/project/pcb/ird_pcb.epcb2",
+        "size": 193873,
+        "sha256": "cff5f323e10e0348a96b02195d310d0e0b77bf6ee78dd156679a318cd0d2697e"
+      },
+      "index": {
+        "path": "hardware/dev_board_mod/jlceda/project/KND dev_board_mod.eprj3",
+        "size": 8464,
+        "sha256": "f32a5f9678453fd5e04f3b7f4a1889581c8fab35a31ade9d9cb326b1e2ef5f24"
+      },
+      "enet": {
+        "path": "hardware/dev_board_mod/exports/ird_sch.enet",
+        "size": 11095,
+        "sha256": "ca5469677cecd9cd29d54e96003a0712be0cc2724eef6fa4d5332cb3aa4a4bff"
+      },
+      "archive": {
+        "path": "hardware/dev_board_mod/exports/ir_dock/ir_dock_module_gerber.zip",
+        "size": 34663,
+        "sha256": "6e12ec9cd9be30d17ca654c8a38980714083a09dabb2cbbadbe02eb11fe46246"
+      }
+    }
+  },
+  {
+    "key": "irKey",
+    "title": "红外按键引脚",
+    "repo": "spinnyballs/KEY_N_DOCK",
+    "commit": "790d0cf2b33b3f068a541736412c989c2b09bf4a",
+    "pins": [
+      "J_IR.3",
+      "J_IR.4"
+    ],
+    "expected": [
+      [
+        "J_IR.3",
+        "D1.2",
+        "D1_TH.1",
+        "D1_ALT.1"
+      ],
+      [
+        "J_IR.4",
+        "D1.1",
+        "D1_TH.2",
+        "D1_ALT.2"
+      ]
+    ],
+    "files": {
+      "pcb": {
+        "path": "hardware/dev_board_mod/jlceda/project/pcb/irk_pcb.epcb2",
+        "size": 279049,
+        "sha256": "c10c95c99eb582af9749696d6e44f0b36a59980ab8b633c551ef424ffdcc2212"
+      },
+      "index": {
+        "path": "hardware/dev_board_mod/jlceda/project/KND dev_board_mod.eprj3",
+        "size": 8464,
+        "sha256": "f32a5f9678453fd5e04f3b7f4a1889581c8fab35a31ade9d9cb326b1e2ef5f24"
+      },
+      "enet": {
+        "path": "hardware/dev_board_mod/exports/irk_sch.enet",
+        "size": 19741,
+        "sha256": "63b551010635d58392db740efa0bf3545767296aa3de75a73f9ae10856563546"
+      },
+      "archive": {
+        "path": "hardware/dev_board_mod/exports/ir_key/ir_key_module_gerber.zip",
+        "size": 44002,
+        "sha256": "9333680a13d54416f5584a65f02917f9f718a24ab42ce25c151ac34a10191770"
+      }
+    }
+  }
+]

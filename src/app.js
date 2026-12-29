@@ -3,6 +3,12 @@
   const $=id=>document.getElementById(id),esc=Drawing.esc;
   const scenario=$('scenario'),modes=[...document.querySelectorAll('[data-mode]')],tabs=[...document.querySelectorAll('[role=tab]')];
   const official=typeof LocalExample==='undefined'?null:LocalExample;
+  const collection=new Map((typeof LocalBoards==='undefined'?[]:LocalBoards).map(p=>['case-'+p.key,p]));
+  if(collection.size){
+    const group=document.createElement('optgroup');group.label='公开工程 · 假设变更';
+    for(const [key,item] of collection)group.append(new Option(item.title,key));
+    scenario.prepend(group);
+  }
   if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
   let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
@@ -28,6 +34,10 @@
   const put=values=>{for(const id of ids)$(id).value=values[id];updateLabel()};
   function defaults(){
     const k=scenario.value;
+    if(collection.has(k)){
+      const r=collection.get(k).request;
+      return {from:change?.from||r.from,to:change?.to||r.to,type:r.mode,limit:String(r.maxCuts),margin:'3',keep:'',block:''};
+    }
     const pins=[...board.pins.values()];
     const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
     const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
@@ -36,15 +46,17 @@
   }
   function load(){
     const k=scenario.value;
-    board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
-    external=k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
-    change=k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;
+    const loaded=collection.get(k);
+    board=loaded?BoardFile.parse(loaded.pcb,loaded.index):k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
+    external=loaded?Audit.verify(board,loaded):k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
+    if(external)Audit.requireMatch(external);
+    change=loaded?.target?Audit.infer(board,loaded.target):k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;
     const sorted=[...board.pins.values()].sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true}));
     const opts=sorted.map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
     $('from').innerHTML=$('to').innerHTML=opts;put(defaults());
-    $('projectName').textContent=k==='file'?board.name:titles[k];
-    sourceTag=k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
-    $('source').textContent=sourceTag+'   /   '+(k==='file'||k==='real'?board.name:'TM–16');
+    $('projectName').textContent=loaded?.title||(k==='file'?board.name:titles[k]);
+    sourceTag=loaded?'公开工程 · 假设改版':k==='file'?'本地工程':k==='real'?'官方示例':'教学电路';
+    $('source').textContent=sourceTag+'   /   '+(loaded?loaded.repo.split('/')[1]:k==='file'||k==='real'?board.name:'TM–16');
     $('boardInfo').textContent=board.parts+' 个器件　·　'+board.nets.size+' 个网络　·　'+board.pins.size+' 个联网焊盘';
     Drawing.all();calculate();
   }
@@ -66,7 +78,7 @@
     const inferred=change&&change.from===from&&change.to===to&&change.mode===type;
     const req={mode:type,from,to,keep:list(keep),noSolder:list(block),maxCuts:Number(limit),margin:Number(margin)};
     if(inferred)req.differences=change.differences;
-    const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
+    const led=!collection.has(scenario.value)&&scenario.value!=='file'&&from==='R4.2'&&!swap;
     $('headline').textContent=inferred?(swap?'网表改版 · 互换两脚':'网表改版 · 单脚改接'):swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
     $('subtitle').textContent=swap?'仅交换这两个焊盘，其余连接保持原样。':'仅移动 '+from+'，保留其余焊盘的连接。';
     function end(p,which,c){
@@ -135,7 +147,7 @@
       const code=values.map(el=>el.value).join(''),possible=Probes.identify(d,code);
       const names=possible.map(m=>m.length?'漏 '+m.join('、'):'全部完成');
       const note=possible.length===0?'没有相符组合，请核对输入或考虑模型以外的原因。':
-        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.join(' / ');
+        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.slice(0,5).join(' / ')+(names.length>5?' 等，完整列表见 JSON':'');
       $('verdict').textContent=note;
       report.observation={source:'simulated',code,possibleOmissions:possible};
     }
@@ -336,5 +348,6 @@
     }
   });
   if(official)scenario.value='real';
+  if(collection.size)scenario.value='case-joy';
   load();
 })();

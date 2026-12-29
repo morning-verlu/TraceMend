@@ -6,4 +6,5 @@ test('offline download exactly corresponds to current sources and excludes third
   assert.equal(contents,fs.readFileSync('local/TraceMend.html','utf8'));
   assert(!contents.includes('<script src='));
   assert(!contents.includes('const LocalExample='));
+  assert(!contents.includes('const LocalBoards='));
 });

@@ -5,7 +5,7 @@ const Probes=(()=>{
   function build(t,plan,connect){
     const {cuts,wires,pairs}=plan;
     const n=cuts.length+wires.length;
-    if(n>4)return {available:false,reason:'操作超过 4 步，未枚举遗漏组合'};
+    if(n>8)return {available:false,reason:'操作超过 8 步，未枚举遗漏组合'};
     const ops=cuts.map((_,i)=>'×'+(i+1)).concat(wires.map((_,i)=>'W'+(i+1)));
     const groups=new Map();
     for(let mask=0;mask<1<<n;mask++){
@@ -27,7 +27,7 @@ const Probes=(()=>{
       const rank=score(a)+score(b);
       if(!columns.has(key)||rank<columns.get(key).rank)columns.set(key,{i,rank});
     });
-    if(columns.size>16)return {available:false,reason:'相互独立的观测列过多，未做最少对数搜索'};
+    if(columns.size>16)return {available:false,reason:'不同的观测列过多，未做最少对数搜索'};
     const options=[...columns.values()].sort((a,b)=>a.rank-b.rank||a.i-b.i);
     const code=(row,choices)=>choices.map(i=>row[i]).join('');
     function search(start,count,pick){
