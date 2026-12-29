@@ -44,7 +44,7 @@
     }
   }
   function empty(msg){
-    chosen=null;
+    chosen=null;$('diagnose').hidden=true;
     for(const b of modes){b.disabled=true;b.classList.remove('active')}
     $('proof').className='warn';
     $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">停止推演</span></div><h1>未给出方案</h1><p>'+esc(msg)+'</p>';
@@ -52,6 +52,32 @@
     $('checks').textContent='无已验证方案。';$('method').textContent='';
     $('note').innerHTML='<p>'+esc(board.warnings.join('。')||'只读分析，原始文件保持不变。')+'</p>';
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
+  }
+  function diagnose(){
+    const d=chosen.diagnostics;
+    $('diagnose').hidden=false;
+    $('observations').innerHTML='';$('verdict').textContent='';
+    $('diagActions').hidden=!d.available;
+    $('diagCount').textContent=d.available?d.masks+' 种操作组合 · '+d.distinct+' 种通断状态':'未生成';
+    $('diagHelp').textContent=d.available?'区分这 '+d.distinct+' 种状态最少需要核对 '+d.checks.length+' 对焊盘。可改动下面的模拟结果，观察哪些漏步能解释它。':d.reason;
+    if(!d.available)return;
+    $('observations').innerHTML=d.checks.map(p=>'<label><span>'+esc(p.a)+' ↔ '+esc(p.b)+'　'+(p.want?'应通':'应断')+'</span><select><option value="?">未知</option><option value="1">通</option><option value="0">断</option></select></label>').join('');
+    const values=[...$('observations').querySelectorAll('select')];
+    function answer(){
+      const code=values.map(el=>el.value).join(''),possible=Probes.identify(d,code);
+      const names=possible.map(m=>m.length?'漏 '+m.join('、'):'全部完成');
+      const note=possible.length===0?'没有相符组合，请核对输入或考虑模型以外的原因。':
+        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.join(' / ');
+      $('verdict').textContent=note;
+      report.observation={source:'simulated',code,possibleOmissions:possible};
+    }
+    function set(fill){
+      values.forEach((el,i)=>el.value=fill?String(+report.replay.pairs[d.checks[i].i].is):'?');
+      answer();
+    }
+    $('observations').onchange=answer;
+    $('autoFill').onclick=()=>set(true);$('clearChecks').onclick=()=>set(false);
+    set(true);
   }
   function show(which,fit=false){
     if(!chosen)return;
@@ -83,6 +109,7 @@
     $('method').textContent='当前状态 / '+(board.warnings.length?'未计覆铜与装配空间':'设计文件连通性');
     Drawing.draw(board,t,vector,cuts,wires,fit);
     report.replay={mode,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
+    diagnose();
   }
   $('steps').onclick=e=>{
     const b=e.target.closest('button');if(!b||!chosen)return;

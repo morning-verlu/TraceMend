@@ -41,6 +41,14 @@
     </details>
   </form>
 </section>
+<section class="panel diagnose" id="diagnose" hidden>
+  <div class="row"><h2>用通断结果反查漏步</h2><small id="diagCount"></small></div>
+  <p id="diagHelp"></p>
+  <div id="observations"></div>
+  <div class="actions" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks">清空记录</button></div>
+  <p id="verdict" aria-live="polite"></p>
+  <small>仅考虑本方案中的步骤遗漏。依据两网内理想铜路计算，未计元件内通路、焊接缺陷或其他故障。</small>
+</section>
 <section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
 <details class="guide"><summary>导入自己的工程 · 适用范围</summary>
 <p>选择嘉立创 EDA 专业版文件夹工程中的一张 pcb/*.epcb2。可按住 Ctrl 或 ⌘ 同时选择配套 .eprj3 做 UUID 核对。只读本地数据，不上传文件。命令行可指定任意两个路径。</p>
@@ -50,6 +58,7 @@
 <script src="src/geometry.js"></script>
 <script src="src/board.js"></script>
 <script src="src/raster.js"></script>
+<script src="src/probes.js"></script>
 <script src="src/solver.js"></script>
 <script src="examples/lab.js"></script>
 <!-- optional local example -->

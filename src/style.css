@@ -37,3 +37,11 @@ form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-s
 .pair span{font:12px -apple-system,sans-serif;text-align:right;color:#0d7356}.bad span{color:#bd4024;font-weight:600}.bad{background:#fff5f0}.guide{margin:19px 3px}footer{padding:10px 0 26px;color:#657672;font-size:12px}
 @media(max-width:1000px){.shell{padding:0 20px}.workspace{grid-template-columns:1fr}.intro{margin:20px 0}.panel{padding:17px}.viewer #stage{min-height:clamp(250px,48vw,490px)}}
 @media(max-width:680px){.shell{padding:0 13px}.private,em{display:none}.top{height:60px}strong{font-size:18px;gap:6px}strong svg{width:28px}.actions button{padding:0 9px;font-size:12px}.intro{display:block}.intro label{margin-top:16px;display:flex;align-items:center}#scenario{width:auto;flex:1}.tools{padding:9px}.tools button{padding:0 6px;font-size:12px}.legend{gap:10px;padding:12px}.legend span:last-child{margin:0}.scale{margin-left:auto}form,.extra{grid-template-columns:repeat(2,minmax(0,1fr))}form button{grid-column:1/-1}#checks{grid-template-columns:1fr}.row{gap:10px}.row small{max-width:60%;text-align:right}footer{display:block}footer span{display:block}}
+
+[hidden]{display:none!important}
+.diagnose{margin-top:16px}.diagnose p{font-size:13px;margin:10px 0}
+#observations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+#observations label{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:9px;background:#f4f7f6;padding:10px 13px;font:13px var(--mono);overflow-wrap:anywhere;color:#172d2d}
+#observations select{max-width:80px;min-height:32px;flex-shrink:0}
+#diagActions{justify-content:flex-start;margin:12px 0 0}#diagActions button{font-size:12px;min-height:30px;padding:0 10px}
+#verdict:not(:empty){color:var(--green);font-weight:550;background:#edf7f3;border-left:3px solid #128469;padding:9px 13px;overflow-wrap:anywhere}

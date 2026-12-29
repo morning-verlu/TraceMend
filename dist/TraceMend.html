@@ -42,6 +42,14 @@ form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-s
 .pair span{font:12px -apple-system,sans-serif;text-align:right;color:#0d7356}.bad span{color:#bd4024;font-weight:600}.bad{background:#fff5f0}.guide{margin:19px 3px}footer{padding:10px 0 26px;color:#657672;font-size:12px}
 @media(max-width:1000px){.shell{padding:0 20px}.workspace{grid-template-columns:1fr}.intro{margin:20px 0}.panel{padding:17px}.viewer #stage{min-height:clamp(250px,48vw,490px)}}
 @media(max-width:680px){.shell{padding:0 13px}.private,em{display:none}.top{height:60px}strong{font-size:18px;gap:6px}strong svg{width:28px}.actions button{padding:0 9px;font-size:12px}.intro{display:block}.intro label{margin-top:16px;display:flex;align-items:center}#scenario{width:auto;flex:1}.tools{padding:9px}.tools button{padding:0 6px;font-size:12px}.legend{gap:10px;padding:12px}.legend span:last-child{margin:0}.scale{margin-left:auto}form,.extra{grid-template-columns:repeat(2,minmax(0,1fr))}form button{grid-column:1/-1}#checks{grid-template-columns:1fr}.row{gap:10px}.row small{max-width:60%;text-align:right}footer{display:block}footer span{display:block}}
+
+[hidden]{display:none!important}
+.diagnose{margin-top:16px}.diagnose p{font-size:13px;margin:10px 0}
+#observations{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px}
+#observations label{display:flex;align-items:center;justify-content:space-between;gap:10px;border-radius:9px;background:#f4f7f6;padding:10px 13px;font:13px var(--mono);overflow-wrap:anywhere;color:#172d2d}
+#observations select{max-width:80px;min-height:32px;flex-shrink:0}
+#diagActions{justify-content:flex-start;margin:12px 0 0}#diagActions button{font-size:12px;min-height:30px;padding:0 10px}
+#verdict:not(:empty){color:var(--green);font-weight:550;background:#edf7f3;border-left:3px solid #128469;padding:9px 13px;overflow-wrap:anywhere}
 </style>
 </head><body>
 <header><div class="shell top">
@@ -79,6 +87,14 @@ form button{height:40px}details{grid-column:1/-1}summary{color:var(--sub);font-s
       <p>多个值用逗号分隔。改接时可在目标网络内另选可用焊盘。跨接按同面焊盘直线距离排序，优先避开窄焊盘。</p>
     </details>
   </form>
+</section>
+<section class="panel diagnose" id="diagnose" hidden>
+  <div class="row"><h2>用通断结果反查漏步</h2><small id="diagCount"></small></div>
+  <p id="diagHelp"></p>
+  <div id="observations"></div>
+  <div class="actions" id="diagActions"><button id="autoFill">按当前图填入</button><button id="clearChecks">清空记录</button></div>
+  <p id="verdict" aria-live="polite"></p>
+  <small>仅考虑本方案中的步骤遗漏。依据两网内理想铜路计算，未计元件内通路、焊接缺陷或其他故障。</small>
 </section>
 <section class="panel evidence"><div class="row"><h2>逐对核对</h2><small id="method"></small></div><div id="checks"></div></section>
 <details class="guide"><summary>导入自己的工程 · 适用范围</summary>
@@ -407,7 +423,69 @@ if(typeof module!=='undefined')module.exports=PixelProof;
 
 </script>
 <script>
-const Rescue = ((G,P) => {
+// A diagnostic codebook for the chosen plan only. Each bit is one pad-pair
+// observation. Different edit masks can have the same electrical outcome.
+const Probes=(()=>{
+  'use strict';
+  function build(t,plan,connect){
+    const {cuts,wires,pairs}=plan;
+    const n=cuts.length+wires.length;
+    if(n>4)return {available:false,reason:'操作超过 4 步，未枚举遗漏组合'};
+    const ops=cuts.map((_,i)=>'×'+(i+1)).concat(wires.map((_,i)=>'W'+(i+1)));
+    const groups=new Map();
+    for(let mask=0;mask<1<<n;mask++){
+      const c=cuts.filter((_,i)=>mask&(1<<i));
+      const w=wires.filter((_,i)=>mask&(1<<(cuts.length+i)));
+      const bits=connect(t,c,w).pairs.map(x=>Number(x.is)).join('');
+      if(!groups.has(bits))groups.set(bits,[]);
+      groups.get(bits).push(ops.filter((_,i)=>!(mask&(1<<i))));
+    }
+    const rows=[...groups.keys()],columns=new Map();
+    function score(pin){
+      const p=t.board.pins.get(pin);
+      return (p.l===3?0:1)+(Math.min(p.w,p.h)*0.0254<0.4?3:0);
+    }
+    pairs.forEach(({a,b},i)=>{
+      // Identical/complementary columns split the outcomes in the same way.
+      const key=rows.map(r=>Number(r[i]!==rows[0][i])).join('');
+      if(!key.includes('1'))return;
+      const rank=score(a)+score(b);
+      if(!columns.has(key)||rank<columns.get(key).rank)columns.set(key,{i,rank});
+    });
+    if(columns.size>16)return {available:false,reason:'相互独立的观测列过多，未做最少对数搜索'};
+    const options=[...columns.values()].sort((a,b)=>a.rank-b.rank||a.i-b.i);
+    const code=(row,choices)=>choices.map(i=>row[i]).join('');
+    function search(start,count,pick){
+      const size=new Set(rows.map(r=>code(r,pick))).size;
+      if(size===rows.length)return pick;
+      if(size*(2**count)<rows.length||count===0)return null;
+      for(let j=start;j<=options.length-count;j++){
+        const found=search(j+1,count-1,[...pick,options[j].i]);
+        if(found)return found;
+      }
+      return null;
+    }
+    for(let count=Math.ceil(Math.log2(rows.length));count<=options.length;count++){
+      const best=search(0,count,[]);
+      if(best)return {
+        available:true,steps:ops,masks:1<<n,distinct:rows.length,
+        checks:best.map(i=>({i,a:pairs[i].a,b:pairs[i].b,want:pairs[i].want})),
+        outcomes:rows.map(r=>({code:code(r,best),omitted:groups.get(r)}))
+      };
+    }
+    throw Error('无法区分可观测状态');
+  }
+  function identify(table,bits){
+    if(!table.available||bits.length!==table.checks.length||/[^01?]/.test(bits))throw Error('无效的通断记录');
+    return table.outcomes.filter(o=>[...bits].every((v,j)=>v==='?'||o.code[j]===v)).flatMap(o=>o.omitted);
+  }
+  return {build,identify};
+})();
+if(typeof module!=='undefined')module.exports=Probes;
+
+</script>
+<script>
+const Rescue = ((G,P,D) => {
   'use strict';
   const mil=0.0254, gap=6;
   function ensure(ok,why){if(!ok)throw Error(why)}
@@ -544,6 +622,7 @@ const Rescue = ((G,P) => {
       const replay=verify(t,cuts,wires);
       ensure(replay.agree&&replay.vector.ok,'矢量与双精度栅格推演不一致，拒绝给出首选方案');
       solutions[0].raster=replay.checks;
+      solutions[0].diagnostics=D.build(t,solutions[0],connect);
     }
     return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
   }
@@ -556,7 +635,8 @@ const Rescue = ((G,P) => {
       candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
   }
   return {task,sites,connect,verify,plan,report};
-})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'));
+})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'),
+   typeof module==='undefined'?Probes:require('./probes'));
 if(typeof module!=='undefined')module.exports=Rescue;
 
 </script>
@@ -788,7 +868,7 @@ const Drawing=(()=>{
     }
   }
   function empty(msg){
-    chosen=null;
+    chosen=null;$('diagnose').hidden=true;
     for(const b of modes){b.disabled=true;b.classList.remove('active')}
     $('proof').className='warn';
     $('proof').innerHTML='<div class="row"><h2>连接复核</h2><span class="pill">停止推演</span></div><h1>未给出方案</h1><p>'+esc(msg)+'</p>';
@@ -796,6 +876,32 @@ const Drawing=(()=>{
     $('checks').textContent='无已验证方案。';$('method').textContent='';
     $('note').innerHTML='<p>'+esc(board.warnings.join('。')||'只读分析，原始文件保持不变。')+'</p>';
     Drawing.draw(board,result?.t,result?Rescue.connect(result.t,[],[]):null,[],[],true);
+  }
+  function diagnose(){
+    const d=chosen.diagnostics;
+    $('diagnose').hidden=false;
+    $('observations').innerHTML='';$('verdict').textContent='';
+    $('diagActions').hidden=!d.available;
+    $('diagCount').textContent=d.available?d.masks+' 种操作组合 · '+d.distinct+' 种通断状态':'未生成';
+    $('diagHelp').textContent=d.available?'区分这 '+d.distinct+' 种状态最少需要核对 '+d.checks.length+' 对焊盘。可改动下面的模拟结果，观察哪些漏步能解释它。':d.reason;
+    if(!d.available)return;
+    $('observations').innerHTML=d.checks.map(p=>'<label><span>'+esc(p.a)+' ↔ '+esc(p.b)+'　'+(p.want?'应通':'应断')+'</span><select><option value="?">未知</option><option value="1">通</option><option value="0">断</option></select></label>').join('');
+    const values=[...$('observations').querySelectorAll('select')];
+    function answer(){
+      const code=values.map(el=>el.value).join(''),possible=Probes.identify(d,code);
+      const names=possible.map(m=>m.length?'漏 '+m.join('、'):'全部完成');
+      const note=possible.length===0?'没有相符组合，请核对输入或考虑模型以外的原因。':
+        (possible.length===1?'唯一相符的操作组合':possible.length+' 种可能'+(code.includes('?')?'，继续填写可缩小范围':'，仅凭焊盘通断无法区分'))+'　'+names.join(' / ');
+      $('verdict').textContent=note;
+      report.observation={source:'simulated',code,possibleOmissions:possible};
+    }
+    function set(fill){
+      values.forEach((el,i)=>el.value=fill?String(+report.replay.pairs[d.checks[i].i].is):'?');
+      answer();
+    }
+    $('observations').onchange=answer;
+    $('autoFill').onclick=()=>set(true);$('clearChecks').onclick=()=>set(false);
+    set(true);
   }
   function show(which,fit=false){
     if(!chosen)return;
@@ -827,6 +933,7 @@ const Drawing=(()=>{
     $('method').textContent='当前状态 / '+(board.warnings.length?'未计覆铜与装配空间':'设计文件连通性');
     Drawing.draw(board,t,vector,cuts,wires,fit);
     report.replay={mode,enabledCuts:cuts.map(c=>c.id),enabledWires:wires,agree,checks,ok,pairs:vector.pairs};
+    diagnose();
   }
   $('steps').onclick=e=>{
     const b=e.target.closest('button');if(!b||!chosen)return;

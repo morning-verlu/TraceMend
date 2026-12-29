@@ -1,4 +1,4 @@
-const Rescue = ((G,P) => {
+const Rescue = ((G,P,D) => {
   'use strict';
   const mil=0.0254, gap=6;
   function ensure(ok,why){if(!ok)throw Error(why)}
@@ -135,6 +135,7 @@ const Rescue = ((G,P) => {
       const replay=verify(t,cuts,wires);
       ensure(replay.agree&&replay.vector.ok,'矢量与双精度栅格推演不一致，拒绝给出首选方案');
       solutions[0].raster=replay.checks;
+      solutions[0].diagnostics=D.build(t,solutions[0],connect);
     }
     return {t,options,stats,solutions,reason:solutions.length?'':'在当前断点上限和可用焊盘范围内未找到可复核方案'};
   }
@@ -147,5 +148,6 @@ const Rescue = ((G,P) => {
       candidates:solutions.length,status:best?'MODEL_MATCH':'NO_PLAN',reason,best:best||null};
   }
   return {task,sites,connect,verify,plan,report};
-})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'));
+})(typeof module==='undefined'?Geo:require('./geometry'),typeof module==='undefined'?PixelProof:require('./raster'),
+   typeof module==='undefined'?Probes:require('./probes'));
 if(typeof module!=='undefined')module.exports=Rescue;
