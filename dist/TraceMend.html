@@ -187,6 +187,7 @@ const BoardFile = ((G) => {
     return out;
   }
   function padShape(meta,p,part){
+    check([1,2,12].includes(p.layerId),'焊盘层超出范围 '+meta.id);
     const back=part.layerId===2, angle=part.angle??0;
     const center=G.rotate([p.centerX,back?-p.centerY:p.centerY],angle,[part.x,part.y]);
     const a=angle+(back?-1:1)*(p.padAngle??0), {width:w,height:h,padType:t,radius}=p.defaultPad;
@@ -213,6 +214,10 @@ const BoardFile = ((G) => {
     const devices=new Map(),footprints=new Map(), parts=new Map(),attrs=new Map(), binding=new Map();
     const atoms=[],excluded=new Map(),warnings=new Set(),protectedNets=new Set(),labels=new Map(),nets=new Set();
     const deny=(name,reason)=>{if(name)excluded.set(name,reason)};
+    function checkPad(v,net){
+      if(v.specialPad?.length||(v.plated===false&&v.layerId===12)||Math.hypot(v.padOffsetX||0,v.padOffsetY||0)>0.01)
+        deny(net,'有特殊、非电镀或偏心焊盘');
+    }
     for(const d of all){
       if(d.docType==='DEVICE')devices.set(d.uuid,meta(d)?.attributes||{});
       if(d.docType==='FOOTPRINT')footprints.set(d.uuid,d.rows.filter(o=>o.type==='PAD'));
@@ -237,6 +242,7 @@ const BoardFile = ((G) => {
       }
       if(type==='PAD'){
         const net=v.netName||'';
+        checkPad(v,net);
         if(net)nets.add(net);
         atoms.push(padShape({kind:'PAD',id,pin:'@'+id,net,locked:!!v.locked},v,{x:0,y:0,layerId:1,angle:0}));
       }
@@ -265,7 +271,7 @@ const BoardFile = ((G) => {
       const ref=attr('Designator')||key;
       check([1,2].includes(part.layerId),'元件层不支持 '+ref);
       labels.set(ref,[part.x,part.y]);
-      if(!fp)continue;
+      check(fp,'缺少封装 '+ref+'，无法排除未解析的邻近焊盘');
       for(const {id,v} of fp){
         const k=key+'/'+id,link=binding.get(k),net=link?.net||'',base=ref+'.'+(link?.num||v.num);
         let pin=base;
@@ -273,8 +279,7 @@ const BoardFile = ((G) => {
           check(String(v.num)===link.num,'封装管脚编号不一致 '+pin);
           binding.delete(k);
         }
-        if(v.specialPad?.length||v.plated===false&&v.layerId===12||Math.hypot(v.padOffsetX||0,v.padOffsetY||0)>0.01)
-          deny(net,'有特殊、非电镀或偏心焊盘');
+        checkPad(v,net);
         if(net){
           if(seen.has(pin)){
             deny(net,'多个焊盘共用管脚编号 '+pin);deny(seen.get(pin),'多个焊盘共用管脚编号 '+pin);
@@ -286,6 +291,11 @@ const BoardFile = ((G) => {
       }
     }
     check(!binding.size,'缺少封装或焊盘映射 '+[...binding.keys()].slice(0,3).join(' '));
+    const padIds=new Set();
+    for(const a of atoms)if(a.kind==='PAD'&&a.net){
+      check(!padIds.has(a.pin),'焊盘标识冲突 '+a.pin);
+      padIds.add(a.pin);
+    }
     for(const name of nets){
       if(protectedNets.has(name)||/(?:GND|VCC|VDD|VEE|VBAT|VBUS|VSS|VIN|VOUT|USB|HDMI|MIPI|DDR|PCIE|SWCLK|SWDIO|CLOCK|CLK|XTAL|^X(?:IN|CIN|OUT)|NRST|RESET|^[-+]|\d+V\d*|_D[PNM]$)/i.test(name))
         deny(name,'电源、时钟、复位、高速或受约束网络');
