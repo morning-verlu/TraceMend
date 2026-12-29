@@ -13,7 +13,7 @@
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
   let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
   let committed,external=null,fileCheck=null,fileChange=null,change=null;
-  const titles={eco:'自动识别网表改版',branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
+  const titles={fork:'双支路换脚',eco:'自动识别网表改版',branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
   function tab(id){
     if(id!=='planTab')clearStep();
     for(const b of tabs){
@@ -43,7 +43,7 @@
     const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
     const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
     const other=k==='file'?avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin:k==='real'?'H2.17':'J2.3';
-    return {from:change?.from||first,to:change?.to||other,type:change?.mode||(k==='swap'?'swap':'move'),limit:k==='locked'?'1':'2',margin:'3',keep:'',block:''};
+    return {from:change?.from||first,to:change?.to||other,type:change?.mode||(k==='swap'||k==='fork'?'swap':'move'),limit:k==='fork'?'4':k==='locked'?'1':'2',margin:'3',keep:'',block:''};
   }
   function load(){
     const k=scenario.value;
@@ -154,7 +154,7 @@
     const relax=required!=null&&required>+committed.limit&&required<=4;
     $('steps').innerHTML='<p style="margin:12px 0">请确认原板布线、目标焊盘及可用端点。未找到方案仅对当前候选集有效。</p>'+
       (relax?'<button id="relax">最多允许 '+required+' 个断点并重算</button>':'');
-    if(relax)$('relax').onclick=()=>{put({...committed,limit:String(required)});calculate()};
+    if(relax)$('relax').onclick=()=>{put({...committed,limit:String(required)});calculate(true)};
     $('checks').textContent='没有经复核的操作方案。';$('method').textContent='';
     $('diagnose').hidden=true;$('whyTab').disabled=true;
     $('note').innerHTML=certificate()+'<p>'+esc(board.warnings.join('。'))+'</p>';

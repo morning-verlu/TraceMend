@@ -30,7 +30,7 @@ function main(args){
     else if(k==='--block')query.noSolder=v.split(',');
     else throw Error('未知参数 '+k);
   }
-  if(src.startsWith('demo:')&&!['demo:branch','demo:loop','demo:locked'].includes(src))throw Error('没有此教学样例');
+  if(src.startsWith('demo:')&&!['demo:branch','demo:loop','demo:locked','demo:fork'].includes(src))throw Error('没有此教学样例');
   const board=B.parse(src.startsWith('demo:')?Lab(src.slice(5)):read(src),project);
   const audit=A.verify(board,sources);
   if(mode==='audit'){

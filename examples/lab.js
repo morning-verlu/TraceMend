@@ -1,7 +1,7 @@
 // Original reduced fixtures, encoded in the same record grammar as .epcb2.
 // These are test circuits, not complete CAD projects or fabricable boards.
 const Lab = (variant='branch')=>{
-  const rows=[];
+  const rows=[],fork=variant==='fork';
   const put=(type,id,v)=>rows.push(JSON.stringify({type,id})+'||'+JSON.stringify(v)+'|');
   const doc=(docType,uuid)=>put('DOCHEAD',undefined,{docType,uuid});
   function footprint(id,positions){
@@ -20,8 +20,8 @@ const Lab = (variant='branch')=>{
     nets.forEach((net,i)=>put('PAD_NET',JSON.stringify(['PAD_NET',ref,String(i+1),'p'+i]),{padNet:net}));
   }
   const A='P402',B='P403';
-  place('U1','SO16',320,405,0,['','SDA','SCL','ALERT','EN','','','','REF','SENSE','',B,'',A,'','VDD']);
-  place('J2','Header',1330,330,0,['',A,B,'SENSE','REF','']);
+  place('U1','SO16',320,405,0,['','SDA','SCL','ALERT','EN','','','','REF',fork?'':'SENSE','',B,'',A,'','VDD']);
+  place('J2','Header',1330,330,0,['',A,B,fork?B:'SENSE','REF','']);
   place('R4','Chip',907,685,180,['LED_K',A]);
   place('D1','Chip',1095,685,0,['LED_K','GND']);
   place('J1','Header',48,405,0,['','SDA','SCL','ALERT','EN','']);
@@ -34,12 +34,19 @@ const Lab = (variant='branch')=>{
         locked:variant==='locked'&&prefix==='tap'});
     }
   }
-  route('main',A,[[468,480],[869,480],[1330,480]]);
-  route('tap',A,[[869,480],[869,685]]);
+  if(fork){
+    // Open both branches of each hub before its assignment can change.
+    route('west',A,[[468,480],[608,480],[743,615],[799,615],[869,685]]);
+    route('east',A,[[869,685],[869,580],[969,480],[1330,480]]);
+    route('south',B,[[1330,380],[1330,280]]);
+  }else{
+    route('main',A,[[468,480],[869,480],[1330,480]]);
+    route('tap',A,[[869,480],[869,685]]);
+  }
   route('alt',B,[[468,380],[600,380],[668,312],[1015,312],[1083,380],[1330,380]]);
   route('led','LED_K',[[945,685],[1057,685]]);
   route('v','VDD',[[468,580],[542,580],[596,634],[596,680]]);
-  route('a','SENSE',[[468,280],[518,230],[715,230],[748,263],[1313,263],[1330,280]]);
+  if(!fork)route('a','SENSE',[[468,280],[518,230],[715,230],[748,263],[1313,263],[1330,280]]);
   route('b','REF',[[468,230],[468,175],[560,83]]);
   route('c','REF',[[560,83],[742,83],[839,180],[1330,180]]);
   for(const [i,net] of ['SDA','SCL','ALERT','EN'].entries()){
