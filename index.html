@@ -11,7 +11,7 @@
   <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><path fill="#ff8544" d="M8 2h20a6 6 0 0 1 6 6v20a6 6 0 0 1-6 6H8a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6Z"/><path d="M8 11h10l4 4h6M8 24h7l5-5h8M13 11v6" fill="none" stroke="#191919" stroke-width="2.7"/><g fill="#191919"><circle cx="13" cy="18" r="2.7"/><circle cx="27" cy="15" r="2.3"/><circle cx="9" cy="24" r="2.3"/></g></svg><strong>TraceMend</strong><span>救板台</span></div>
   <div class="split"></div>
   <label class="project"><i data-ico="board"></i><span id="projectName">指示灯改接</span><i data-ico="down"></i>
-    <select id="scenario" aria-label="切换任务"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option></select>
+    <select id="scenario" aria-label="切换任务"><option value="branch">01　指示灯改接</option><option value="loop">02　背面有旁路</option><option value="swap">03　排针换脚</option><option value="locked">04　断点受限</option><option value="eco">05　自动识别网表改版</option></select>
   </label>
   <div class="actions">
     <button id="help" class="icon" title="使用指南和快捷键" aria-label="使用指南和快捷键"><i data-ico="help"></i></button>
@@ -49,6 +49,7 @@
       <h1 id="headline"></h1>
       <div id="pairBar"></div>
       <p id="subtitle"></p>
+      <div id="dataLink"></div>
     </div>
     <div id="proof" aria-live="polite"></div>
     <div class="tabs" role="tablist" aria-label="分析结果">
@@ -59,7 +60,7 @@
     <div id="planPanel" role="tabpanel" aria-labelledby="planTab">
       <div id="steps"></div>
       <div id="note"></div>
-      <div id="dataLink"></div>
+
     </div>
     <div id="checkPanel" role="tabpanel" aria-labelledby="checkTab" hidden>
       <p id="method"></p><div id="checks"></div>
@@ -103,7 +104,7 @@
 </dialog>
 <dialog id="importer" aria-labelledby="importLabel">
   <div class="row"><h2 id="importLabel">打开本地工程</h2><button data-dismiss class="icon" aria-label="关闭导入"><i data-ico="x"></i></button></div>
-  <p>选择嘉立创 EDA 专业版文件夹工程中的一张 PCB。其他文件可分开选择。也可把工程文件直接拖到画布。</p>
+  <p>选择一张专业版 PCB 即可手动推演。附上新版网表后自动识别变更。原版网表与飞针表用于交叉核对。</p>
   <div id="files"></div><p id="fileError" role="alert"></p>
   <div class="dialogFoot"><button data-dismiss>取消</button><button id="importGo" class="primary">只读导入</button></div>
 </dialog>
@@ -117,11 +118,13 @@
 <section id="sheet"></section>
 <script src="src/geometry.js"></script>
 <script src="src/board.js"></script>
+<script src="src/audit.js"></script>
 <script src="src/raster.js"></script>
 <script src="src/probes.js"></script>
 <script src="src/cutgraph.js"></script>
 <script src="src/solver.js"></script>
 <script src="src/witness.js"></script>
+<script src="examples/intent.js"></script>
 <script src="examples/lab.js"></script>
 <!-- optional local example -->
 <script src="src/icons.js"></script>

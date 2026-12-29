@@ -6,8 +6,8 @@
   if(official)scenario.add(new Option('RA6E2　官方示例','real'),0);
   const list=x=>x.split(/[ ,，]+/).filter(Boolean);
   let board,fileBoard,result,report,chosen,cuts=[],wires=[],replay,openPair=null,sourceTag='';
-  let committed,external=null;
-  const titles={branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
+  let committed,external=null,fileCheck=null,fileChange=null,change=null;
+  const titles={eco:'自动识别网表改版',branch:'指示灯改接',loop:'背面有旁路',locked:'断点受限',swap:'排针换脚',real:'RA6E2 · 指示灯改接'};
   function tab(id){
     for(const b of tabs){
       const on=b.id===id;
@@ -32,11 +32,13 @@
     const avail=pins.filter(p=>!board.excluded.has(p.net)&&pins.some(other=>p!==other&&other.net===p.net));
     const first=k==='file'?avail[0]?.pin||pins[0].pin:k==='swap'?'J2.2':'R4.2';
     const other=k==='file'?avail.find(p=>p.net!==board.pins.get(first).net)?.pin||pins.at(-1).pin:k==='real'?'H2.17':'J2.3';
-    return {from:first,to:other,type:k==='swap'?'swap':'move',limit:k==='locked'?'1':'2',margin:'3',keep:'',block:''};
+    return {from:change?.from||first,to:change?.to||other,type:change?.mode||(k==='swap'?'swap':'move'),limit:k==='locked'?'1':'2',margin:'3',keep:'',block:''};
   }
   function load(){
     const k=scenario.value;
-    board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k));
+    board=k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
+    external=k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
+    change=k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;
     const sorted=[...board.pins.values()].sort((a,b)=>a.pin.localeCompare(b.pin,'en',{numeric:true}));
     const opts=sorted.map(p=>'<option value="'+esc(p.pin)+'">'+esc(p.pin+'  ·  '+p.net)+(board.excluded.has(p.net)?' ⚠':'')+'</option>').join('');
     $('from').innerHTML=$('to').innerHTML=opts;put(defaults());
@@ -61,9 +63,11 @@
     committed=capture();
     const {from,to,type,limit,margin,block,keep}=committed;
     const a=board.pins.get(from),b=board.pins.get(to),swap=type==='swap';
+    const inferred=change&&change.from===from&&change.to===to&&change.mode===type;
     const req={mode:type,from,to,keep:list(keep),noSolder:list(block),maxCuts:Number(limit),margin:Number(margin)};
+    if(inferred)req.differences=change.differences;
     const led=scenario.value!=='file'&&from==='R4.2'&&!swap;
-    $('headline').textContent=swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
+    $('headline').textContent=inferred?(swap?'网表改版 · 互换两脚':'网表改版 · 单脚改接'):swap?'互换两个焊盘':led?'把指示灯改接到 '+b.net:'将 '+from+' 改接到 '+b.net;
     $('subtitle').textContent=swap?'仅交换这两个焊盘，其余连接保持原样。':'仅移动 '+from+'，保留其余焊盘的连接。';
     function end(p,which,c){
       return '<button data-end="'+which+'" style="--tone:'+c+'" title="更换焊盘"><b>'+esc(p.pin)+'</b><small>'+esc(p.net)+'</small>'+Icon('down')+'</button>';
@@ -83,7 +87,22 @@
     }catch(e){
       result=null;report={status:'REFUSED',reason:e.message,request:req,board:board.name,best:null};empty(e.message);
     }
-    if(scenario.value==='file'&&external)report.crossCheck=external;
+    const messages=[];
+    if(external?.results.length){
+      report.crossCheck=external;
+      for(const c of external.results){
+        const kind=c.type==='enet'?'原版网表':'飞针文件';
+        const suffix=c.aliases?.length?' · '+c.aliases.length+' 组改名':'';
+        messages.push('<div class="stamp">'+Icon('pass')+kind+'匹配 '+c.matched+' / '+c.pads+' 个焊盘'+suffix+'</div>');
+        for(const alias of c.aliases||[])messages.push('<p>'+esc(alias.pcb+' ↔ '+alias.probe)+'</p>');
+      }
+    }
+    if(change){
+      if(inferred)messages.push(...change.differences.map(d=>'<p>'+esc(d.pin+'　'+d.pcb+' → '+d.enet)+'</p>'));
+      else messages.push('<p class="bad">手动设置已偏离新版网表。恢复默认可回到识别结果。</p>');
+      report.targetNetlist={applied:!!inferred,differences:change.differences};
+    }
+    $('dataLink').innerHTML=messages.join('');
     document.querySelector('aside').scrollTop=0;
   }
   function empty(reason){
@@ -226,7 +245,7 @@
   scenario.onchange=load;
   $('help').onclick=()=>$('guide').showModal();
   document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-  const kinds=[['.epcb2','PCB 源文件 · 必选'],['.eprj3','工程索引 · 可选']];
+  const kinds=[['.epcb2','PCB 源文件 · 必选'],['.eprj3','工程索引 · 可选'],['.enet','原版网表 · 可选'],['.enet','新版网表 · 可选'],['.json','原版飞针表 · 可选']];
   $('files').innerHTML=kinds.map(([ext,label],i)=>'<label>'+label+' '+ext+'<input type="file" id="pick'+i+'" accept="'+ext+'"></label>').join('');
   const importer=$('importer');
   $('open').onclick=()=>{
@@ -235,19 +254,23 @@
     importer.showModal();
   };
   async function read(files){
-    const given=files.filter(Boolean),byExt=new Map();
-    for(const f of given){
+    const text=[];
+    for(const [i,f] of files.entries()){
+      if(!f)continue;
       if(f.size>48000000)throw Error('单文件上限为 48 MB');
-      const ext=kinds.find(([ext])=>f.name.toLowerCase().endsWith(ext))?.[0];
-      if(!ext||byExt.has(ext))throw Error('文件类型不支持，或选择了重复类型。');
-      byExt.set(ext,await f.text());
+      if(!f.name.toLowerCase().endsWith(kinds[i][0]))throw Error(kinds[i][1]+' 的文件类型应为 '+kinds[i][0]);
+      text[i]=await f.text();
     }
-    if(!byExt.has('.epcb2'))throw Error('请先提供一张 pcb/*.epcb2。');
-    const b=BoardFile.parse(byExt.get('.epcb2'),byExt.get('.eprj3'));
-    const audit=null;
-    fileBoard=b;external=audit;
+    const [pcb,idx,enet,target,probeData]=text;
+    if(!pcb)throw Error('请先提供一张 pcb/*.epcb2。');
+    if(idx!==undefined&&!idx.trim())throw Error('工程索引为空');
+    const b=BoardFile.parse(pcb,idx);
+    const audit=Audit.verify(b,{enet,probeData});
+    Audit.requireMatch(audit);
+    const diff=target===undefined?null:Audit.infer(b,target);
+    fileBoard=b;fileCheck=audit;fileChange=diff;
     if(!scenario.querySelector('option[value=file]'))scenario.add(new Option('本地工程','file'));
-    scenario.value='file';importer.close();load();edit('from');
+    scenario.value='file';importer.close();load();if(!diff)edit('from');
   }
   async function attempt(files){
     $('importGo').disabled=true;
@@ -260,7 +283,19 @@
   $('importGo').onclick=()=>attempt(kinds.map((_,i)=>$('pick'+i).files[0]));
   document.addEventListener('dragover',e=>{e.preventDefault();$('ghost').hidden=false});
   document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('ghost').hidden=true});
-  document.addEventListener('drop',e=>{e.preventDefault();$('ghost').hidden=true;if(!document.querySelector('dialog[open]'))attempt([...e.dataTransfer.files])});
+  document.addEventListener('drop',e=>{
+    e.preventDefault();$('ghost').hidden=true;
+    if(document.querySelector('dialog[open]'))return;
+    const files=[];
+    for(const f of e.dataTransfer.files){
+      const i=kinds.findIndex(([ext])=>f.name.toLowerCase().endsWith(ext));
+      if(i===2||i===-1||files[i]){
+        $('open').click();$('fileError').textContent='请在此分别指定原版与新版网表，避免混用。';return;
+      }
+      files[i]=f;
+    }
+    attempt(files);
+  });
   const download=(data,type,ext)=>{
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));
     a.download='TraceMend-'+String(board.name).replace(/[^a-zA-Z0-9_.一-龥-]/g,'_')+'.'+ext;
@@ -280,7 +315,7 @@
     const description=r?.error||report.reason||('符合目标 '+rows.filter(p=>p.ok).length+' / '+rows.length+' 对'+(r?.agree?' · 通过三组计算复核':' · 算法结论有分歧'));
     const head='TraceMend　改接复核单 · '+title;
     $('sheet').innerHTML='<h1>'+esc(head)+'</h1><p>'+esc(sourceTag+' · '+board.name+'　'+$('headline').textContent+'　'+$('layerName').textContent)+'</p>'+
-      '<p>'+esc(description)+'</p>'+Drawing.snapshot()+'<h2>当前启用的步骤</h2>'+
+      '<p>'+esc(description)+'</p><p>'+esc($('dataLink').innerText)+'</p>'+Drawing.snapshot()+'<h2>当前启用的步骤</h2>'+
       (items.length?items.map(x=>'<p>'+esc(x)+'</p>').join(''):'<p>未启用改接步骤。</p>')+
       (rows.length?'<h2>焊盘关系</h2><table><tr><th>焊盘 A</th><th>焊盘 B</th><th>目标</th><th>推演</th><th>结论</th></tr>'+
         [...rows].sort((a,b)=>a.ok-b.ok).map(p=>'<tr><td>'+esc(p.a)+'</td><td>'+esc(p.b)+'</td><td>'+(p.want?'通':'断')+'</td><td>'+(p.is?'通':'断')+'</td><td>'+(p.ok?'符合':'不符')+'</td></tr>').join('')+'</table>':'')+

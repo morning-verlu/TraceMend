@@ -1,0 +1,154 @@
+{
+  "version": "2.0.0",
+  "components": {
+    "U1": {
+      "props": {
+        "Designator": "U1"
+      },
+      "pinInfoMap": {
+        "2": {
+          "number": "2",
+          "net": "SDA"
+        },
+        "3": {
+          "number": "3",
+          "net": "SCL"
+        },
+        "4": {
+          "number": "4",
+          "net": "ALERT"
+        },
+        "5": {
+          "number": "5",
+          "net": "EN"
+        },
+        "9": {
+          "number": "9",
+          "net": "REF"
+        },
+        "10": {
+          "number": "10",
+          "net": "SENSE"
+        },
+        "12": {
+          "number": "12",
+          "net": "P403"
+        },
+        "14": {
+          "number": "14",
+          "net": "P402"
+        },
+        "16": {
+          "number": "16",
+          "net": "VDD"
+        }
+      }
+    },
+    "J2": {
+      "props": {
+        "Designator": "J2"
+      },
+      "pinInfoMap": {
+        "2": {
+          "number": "2",
+          "net": "P402"
+        },
+        "3": {
+          "number": "3",
+          "net": "P403"
+        },
+        "4": {
+          "number": "4",
+          "net": "SENSE"
+        },
+        "5": {
+          "number": "5",
+          "net": "REF"
+        }
+      }
+    },
+    "R4": {
+      "props": {
+        "Designator": "R4"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "LED_K"
+        },
+        "2": {
+          "number": "2",
+          "net": "P403"
+        }
+      }
+    },
+    "D1": {
+      "props": {
+        "Designator": "D1"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "LED_K"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "C1": {
+      "props": {
+        "Designator": "C1"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "VDD"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "C2": {
+      "props": {
+        "Designator": "C2"
+      },
+      "pinInfoMap": {
+        "1": {
+          "number": "1",
+          "net": "REF"
+        },
+        "2": {
+          "number": "2",
+          "net": "GND"
+        }
+      }
+    },
+    "J1": {
+      "props": {
+        "Designator": "J1"
+      },
+      "pinInfoMap": {
+        "2": {
+          "number": "2",
+          "net": "SDA"
+        },
+        "3": {
+          "number": "3",
+          "net": "SCL"
+        },
+        "4": {
+          "number": "4",
+          "net": "ALERT"
+        },
+        "5": {
+          "number": "5",
+          "net": "EN"
+        }
+      }
+    }
+  }
+}
