@@ -2,7 +2,7 @@
 // Read local samples by default. --fetch requests only these pinned public data files.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),hash=require('node:crypto'),assert=require('node:assert/strict');
-const R=require('../src/solver'),B=require('../src/board');
+const R=require('../src/solver'),B=require('../src/board'),D=require('../src/probes');
 const upstream='https://raw.githubusercontent.com/easyeda/easyeda-viewer/7f63cd8ce207f8300eea9dc37fedff44d488d672/samples/RA6E2-eprj3/';
 const files={
   'RA6E2.eprj3':'a4b1f839d15161699fb45189b556bd2dc7ce4ab0a65726cb2833e0cefaf7222a',
@@ -26,19 +26,33 @@ async function run(dir,download){
     if(fresh){fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,buf,{flag:'wx'})}
     src[name]=buf.toString('utf8');
   }
+  // Explicit pad partitions for the four hypothetical changes, defined independently
+  // of search results. Validate every pair against these groups on both routed files.
+  const targets=[
+    [['H2.18','U1.1'],['H2.17','U1.2','R4.2']],
+    [['H2.17','U1.1','R4.2'],['H2.18','U1.2']],
+    [['H3.13','U1.36'],['H3.12','U1.35']],
+    [['H3.8','U1.39'],['H3.9','U1.40']]
+  ];
   const rows=[];
   for(const [f,text] of Object.entries(src)){
     if(!f.endsWith('.epcb2'))continue;
     const board=B.parse(text,src['RA6E2.eprj3']);
     assert.equal(board.parts,35);assert.equal(board.pins.size,172);
-    for(const [mode,from,to] of [['move','R4.2','H2.17'],['swap','H2.18','H2.17'],['swap','H3.12','H3.13'],['swap','H3.9','H3.8']]){
+    for(const [index,[mode,from,to]] of [['move','R4.2','H2.17'],['swap','H2.18','H2.17'],['swap','H3.12','H3.13'],['swap','H3.9','H3.8']].entries()){
       const q={mode,from,to};
       if(['PCB2','PCB3'].includes(board.name)){
         assert.throws(()=>R.plan(board,q),/未连通/);
-        rows.push([board.name,mode,from,'refused']);continue;
+        rows.push([board.name,mode,from,to,'refused','','',0,'','']);continue;
       }
       const result=R.plan(board,q),{t,solutions:[best]}=result;
-      const {cuts,wires}=best;
+      const {cuts,wires,diagnostics:d}=best;
+      const groups=targets[index],side=p=>groups.findIndex(g=>g.includes(p));
+      assert.deepEqual([...t.target.keys()].sort(),groups.flat().sort());
+      for(const p of best.pairs)assert.equal(p.is,side(p.a)===side(p.b));
+      assert(d.available);
+      assert.equal(d.masks,1<<(cuts.length+wires.length));
+      assert.equal(d.outcomes.length,d.distinct);
       assert.equal(cuts.length,mode==='move'?1:2);
       assert.equal(wires.length,cuts.length);
       if(mode==='move'){
@@ -54,11 +68,23 @@ async function run(dir,download){
         assert(agree,board.name+' '+from+' edit mask '+i);
         assert.equal(vector.ok,i===count-1);
         if(mode==='move'&&i===2)assert.equal(vector.pairs.filter(p=>!p.ok).length,6);
+        if(mode==='move'&&i===1)assert.equal(vector.pairs.filter(p=>!p.ok).length,2);
+        const bits=d.checks.map(x=>Number(vector.pairs[x.i].is)).join('');
+        const missed=d.steps.filter((_,j)=>!(i&(1<<j)));
+        assert(D.identify(d,bits).some(m=>m.join()===missed.join()));
       }
-      rows.push([board.name,mode,from,'verified',cuts.map(c=>c.id).join('+'),best.pairs.length,count]);
+      rows.push([board.name,mode,from,to,'verified',cuts.map(c=>c.id).join('+'),best.pairs.length,count,d.distinct,d.checks.length]);
     }
   }
-  console.log('Board,Mode,Pad,Status,Traces,Pairs,Subsets');
+  // Only embed data after checking the five source hashes and all assertions.
+  // This local derivative is ignored by Git and never enters the distribution.
+  const html=fs.readFileSync(path.join(__dirname,'../dist/TraceMend.html'),'utf8');
+  const sample=JSON.stringify({pcb:src['pcb/PCB1.epcb2'],index:src['RA6E2.eprj3']}).replaceAll('<','\\u003c');
+  const marker='<!-- optional local example -->';
+  assert(html.includes(marker));
+  fs.mkdirSync('local',{recursive:true});
+  fs.writeFileSync('local/RA6E2.html',html.replace(marker,()=>'<script>const LocalExample='+sample+'</script>'));
+  console.log('Board,Mode,From,To,Status,Traces,Pairs,Subsets,Distinct,Checks');
   console.log(rows.map(r=>r.join(',')).join('\n'));
 }
 const arg=process.argv[2];

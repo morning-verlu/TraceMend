@@ -1,0 +1,17 @@
+Board,Mode,From,To,Status,Traces,Pairs,Subsets,Distinct,Checks
+PCB1,move,R4.2,H2.17,verified,e4658,10,4,4,2
+PCB1,swap,H2.18,H2.17,verified,e5202+e5210,10,16,12,4
+PCB1,swap,H3.12,H3.13,verified,e2435+e4352,6,16,12,4
+PCB1,swap,H3.9,H3.8,verified,e1880+e5233,6,16,12,4
+PCB1_1,move,R4.2,H2.17,verified,e4658,10,4,4,2
+PCB1_1,swap,H2.18,H2.17,verified,e5202+e5210,10,16,12,4
+PCB1_1,swap,H3.12,H3.13,verified,e2435+e4352,6,16,12,4
+PCB1_1,swap,H3.9,H3.8,verified,e1880+e5233,6,16,12,4
+PCB2,move,R4.2,H2.17,refused,,,0,,
+PCB2,swap,H2.18,H2.17,refused,,,0,,
+PCB2,swap,H3.12,H3.13,refused,,,0,,
+PCB2,swap,H3.9,H3.8,refused,,,0,,
+PCB3,move,R4.2,H2.17,refused,,,0,,
+PCB3,swap,H2.18,H2.17,refused,,,0,,
+PCB3,swap,H3.12,H3.13,refused,,,0,,
+PCB3,swap,H3.9,H3.8,refused,,,0,,
