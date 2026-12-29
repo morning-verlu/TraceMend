@@ -1435,13 +1435,11 @@ if(typeof module!=='undefined')module.exports=Annotations;
 
 </script>
 <script>
-// All source coordinates use mil, Y up. The reverse side is an overlay in top view.
-const Drawing=(()=>{
+// Pure SVG scene shared by the offline workspace and command line.
+const BoardScene=((Geo,Annotations)=>{
   'use strict';
-  const $=id=>document.getElementById(id),svg=$('pcb'),tip=$('tip');
   const esc=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const xy=([x,y])=>[x,-y],aqua='#42e3db',gold='#ffc05c',purple='#c3a4ff',red='#ff7b6b';
-  let layers=3,frame,scale=1,pan=[0,0],drag,state,selected=null;
   const defs=`<defs>
     <linearGradient id="solder" x1=".2" y1="0" x2=".8" y2="1">
       <stop stop-color="#255548"/><stop offset=".55" stop-color="#1a433b"/><stop offset="1" stop-color="#12352f"/>
@@ -1501,21 +1499,6 @@ const Drawing=(()=>{
     }
     return s;
   }
-  function shape(p,c,quiet=false){
-    if(!(p.l&layers))return '';
-    const path=p.pts.map(k=>xy(k).map(v=>+v.toFixed(3)).join(',')).join(' ');
-    const dash=p.l===2&&p.kind!=='PAD'&&layers===3?'stroke-dasharray="20 19"':'';
-    const pin=p.kind==='PAD'&&p.pin&&p.net;
-    const hole=p.l===3&&(p.kind==='PAD'||p.kind==='VIA');
-    const point=p.pts.length===1||(p.pts.length===2&&Geo.dist(...p.pts)===0);
-    const body=point?dot(xy(p.pts[0]),p.r,c):
-      p.filled?'<polygon points="'+path+'" fill="'+c+'"/>':line('M'+path,c,p.r*2,dash);
-    const center=hole?xy(p.center||p.pts[0]):null;
-    const content=body+(hole?dot(center,p.kind==='VIA'?p.r*.52:Math.min(p.w,p.h)*.248,'#10201e','#1d282766',1):'');
-    const name=p.pin||p.id;
-    return '<g '+(pin?'data-pin="'+esc(p.pin)+'" tabindex="0" role="button" aria-label="查看焊盘 '+esc(p.pin)+'" ':'')+
-      'data-tip="'+esc([name,p.net,p.l===2?'底层':p.l===3?'通孔':'顶层'].filter(Boolean).join(' · '))+'"'+(quiet?' opacity=".27"':'')+'>'+content+'</g>';
-  }
   function bounds(ps){
     const box=[Infinity,Infinity,-Infinity,-Infinity];
     for(const p of ps){
@@ -1524,43 +1507,30 @@ const Drawing=(()=>{
     }
     return box;
   }
-  function view(){
-    if(!frame)return;
-    const [x,y,w,h]=frame,dx=w/scale,dy=h/scale;
-    svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
-    $('zoom').textContent=Math.round(scale*100)+'%';
-  }
-  function reset(){if(state)render(true)}
-  function focus(center,zoom){
-    const [x,y,w,h]=frame;
-    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=Math.min(24,zoom);render(false);
-  }
-  function zoom(k,c){
-    const prev=scale;scale=Math.min(24,Math.max(.55,k*prev));
-    if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
-    render(false);
-  }
-  function locate(op,wire,others){
-    const [,,w,h]=frame;
-    if(wire){
-      const a=state.board.pins.get(op.a).center,b=state.board.pins.get(op.b).center;
-      focus(Geo.mix(a,b,.5),Math.min(14,.68*w/(Math.abs(a[0]-b[0])||1),.68*h/(Math.abs(a[1]-b[1])||1)));
-    }else{
-      const closest=Math.min(...others.filter(o=>o!==op).map(o=>Geo.dist(o.c,op.c)));
-      focus(op.c,Math.max(2.65,Math.min(18,.23*Math.min(w,h)/closest)));
+  function render(state,canvas,{scale=1,pan=[0,0],layers=3,selected=null,group=true}={}){
+    let zoomTarget;
+    function shape(p,c,quiet=false){
+      if(!(p.l&layers))return '';
+      const path=p.pts.map(k=>xy(k).map(v=>+v.toFixed(3)).join(',')).join(' ');
+      const dash=p.l===2&&p.kind!=='PAD'&&layers===3?'stroke-dasharray="20 19"':'';
+      const pin=p.kind==='PAD'&&p.pin&&p.net;
+      const hole=p.l===3&&(p.kind==='PAD'||p.kind==='VIA');
+      const point=p.pts.length===1||(p.pts.length===2&&Geo.dist(...p.pts)===0);
+      const body=point?dot(xy(p.pts[0]),p.r,c):
+        p.filled?'<polygon points="'+path+'" fill="'+c+'"/>':line('M'+path,c,p.r*2,dash);
+      const center=hole?xy(p.center||p.pts[0]):null;
+      const content=body+(hole?dot(center,p.kind==='VIA'?p.r*.52:Math.min(p.w,p.h)*.248,'#10201e','#1d282766',1):'');
+      const name=p.pin||p.id;
+      return '<g '+(pin?'data-pin="'+esc(p.pin)+'" tabindex="0" role="button" aria-label="查看焊盘 '+esc(p.pin)+'" ':'')+
+        'data-tip="'+esc([name,p.net,p.l===2?'底层':p.l===3?'通孔':'顶层'].filter(Boolean).join(' · '))+'"'+(quiet?' opacity=".27"':'')+'>'+content+'</g>';
     }
-  }
-  function render(fit){
-    if(fit){scale=1;pan=[0,0]}
-    const lens=$('clusterZoom');lens.hidden=true;
     const {board,t,replay,cuts,wires,evidence}=state;
-    const demo=board.uuid?.startsWith('demo-'),active=t?.atoms||board.atoms;
+    const demo=!!board.teaching,active=t?.atoms||board.atoms;
     const [x0,y0,x1,y1]=demo?[-27,-775,1403,2]:bounds(active);
     const w=x1-x0,h=y1-y0,u=Math.max(w/1400,h/800,.17);
     const padX=demo?98:178,padY=demo?78:130;
-    frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
+    const frame=[x0-padX*u,y0-padY*u,w+2*padX*u,h+2*padY*u];
     const selectedSet=new Set(t?.atoms||[]),colors=[gold,aqua];
-    const canvas=svg.getBoundingClientRect();
     const k=Math.max(frame[2]/Math.max(1,canvas.width),frame[3]/Math.max(1,canvas.height))/scale;
     const fs=(canvas.width<490?10:12)*k;
     const center=[frame[0]+frame[2]/2+pan[0],frame[1]+frame[3]/2+pan[1]];
@@ -1640,7 +1610,7 @@ const Drawing=(()=>{
         marks.push({at:[x,y],pref:[tx,ty],type:'pin',text:p.pin,color:major?'#fff':'#c1dbd6',
           radius:Math.max(.45,Math.min(4,Math.min(p.w,p.h)/2/fs))});
       }
-      const {labels,cluster}=Annotations.layout(visible,fs,marks,scale<2);
+      const {labels,cluster}=Annotations.layout(visible,fs,marks,group&&scale<2);
       for(const {m,x,y,w,h} of labels){
         if(Math.hypot(x-m.at[0],y-m.at[1])>.25*fs){
           const c=m.type==='pin'?'#d0ece6a8':m.color;
@@ -1652,13 +1622,7 @@ const Drawing=(()=>{
         const [cx,cy]=cluster.where,[dx,dy]=cluster.span;
         const radius=Math.max(1.75*fs,Math.hypot(dx,dy)/2+1.3*fs);
         overlay+=dot([cx,cy],radius,'#10161a77','#ffb385',.115*fs);
-        lens.innerHTML=Icon('aim')+'放大 '+cluster.dense.length+' 步';
-        lens.hidden=false;
-        const px=(cx-visible[0])/k,py=(cy-visible[1])/k;
-        const left=px+(px>canvas.width/2?-1:1)*(radius/k+12+lens.offsetWidth/2);
-        lens.style.left=Math.max(5,Math.min(canvas.width-lens.offsetWidth-5,left-lens.offsetWidth/2))+'px';
-        lens.style.top=Math.max(6,Math.min(canvas.height-lens.offsetHeight-6,py-lens.offsetHeight/2))+'px';
-        lens.onclick=()=>focus([cx,-cy],scale*cluster.factor);
+        zoomTarget={cluster,visible,k,radius};
       }
       s+='<g pointer-events="none">'+leaders+overlay+tags+'</g>';
     }
@@ -1666,7 +1630,64 @@ const Drawing=(()=>{
       const p=board.pins.get(selected);
       s+=dot(xy(p.center),Math.max(p.w,p.h)/2+10*u,'none','#fff',3*u);
     }
-    svg.innerHTML=s+'</g>';
+    return {frame,body:s+'</g>',zoomTarget};
+  }
+  return {render,esc,aqua,gold,purple,red};
+})(typeof module==='undefined'?Geo:require('./geometry'),
+  typeof module==='undefined'?Annotations:require('./annotations'));
+if(typeof module!=='undefined')module.exports=BoardScene;
+
+</script>
+<script>
+// All source coordinates use mil, Y up. The reverse side is an overlay in top view.
+const Drawing=(()=>{
+  'use strict';
+  const $=id=>document.getElementById(id),svg=$('pcb'),tip=$('tip');
+  const {esc,aqua,gold,purple,red}=BoardScene;
+  let layers=3,frame,scale=1,pan=[0,0],drag,state,selected=null;
+  function view(){
+    if(!frame)return;
+    const [x,y,w,h]=frame,dx=w/scale,dy=h/scale;
+    svg.setAttribute('viewBox',[x+(w-dx)/2+pan[0],y+(h-dy)/2+pan[1],dx,dy].join(' '));
+    $('zoom').textContent=Math.round(scale*100)+'%';
+  }
+  function reset(){if(state)render(true)}
+  function focus(center,zoom){
+    const [x,y,w,h]=frame;
+    pan=[center[0]-x-w/2,-center[1]-y-h/2];scale=Math.min(24,zoom);render(false);
+  }
+  function zoom(k,c){
+    const prev=scale;scale=Math.min(24,Math.max(.55,k*prev));
+    if(c)for(let i=0;i<2;i++)pan[i]+=(c[i]-frame[i]-frame[i+2]/2-pan[i])*(1-prev/scale);
+    render(false);
+  }
+  function locate(op,wire,others){
+    const [,,w,h]=frame;
+    if(wire){
+      const a=state.board.pins.get(op.a).center,b=state.board.pins.get(op.b).center;
+      focus(Geo.mix(a,b,.5),Math.min(14,.68*w/(Math.abs(a[0]-b[0])||1),.68*h/(Math.abs(a[1]-b[1])||1)));
+    }else{
+      const closest=Math.min(...others.filter(o=>o!==op).map(o=>Geo.dist(o.c,op.c)));
+      focus(op.c,Math.max(2.65,Math.min(18,.23*Math.min(w,h)/closest)));
+    }
+  }
+  function render(fit){
+    if(fit){scale=1;pan=[0,0]}
+    const lens=$('clusterZoom');lens.hidden=true;
+    const {t}=state,colors=[gold,aqua],canvas=svg.getBoundingClientRect();
+    const scene=BoardScene.render(state,canvas,{scale,pan,layers,selected});
+    frame=scene.frame;
+    if(scene.zoomTarget){
+      const {cluster,visible,k,radius}=scene.zoomTarget,[cx,cy]=cluster.where;
+      lens.innerHTML=Icon('aim')+'放大 '+cluster.dense.length+' 步';
+      lens.hidden=false;
+      const px=(cx-visible[0])/k,py=(cy-visible[1])/k;
+      const left=px+(px>canvas.width/2?-1:1)*(radius/k+12+lens.offsetWidth/2);
+      lens.style.left=Math.max(5,Math.min(canvas.width-lens.offsetWidth-5,left-lens.offsetWidth/2))+'px';
+      lens.style.top=Math.max(6,Math.min(canvas.height-lens.offsetHeight-6,py-lens.offsetHeight/2))+'px';
+      lens.onclick=()=>focus([cx,-cy],scale*cluster.factor);
+    }
+    svg.innerHTML=scene.body;
     view();
     $('legend').innerHTML=(t?t.nets.map((n,i)=>'<span><i style="background:'+colors[i]+'"></i>'+esc(n)+'</span>').join(''):'')+
       '<span style="color:'+red+'">'+Icon('cut')+'断点</span><span style="color:'+purple+'">'+Icon('wire')+'跨接</span>';
@@ -1801,6 +1822,7 @@ const Drawing=(()=>{
     const k=scenario.value;
     const loaded=collection.get(k);
     board=loaded?BoardFile.parse(loaded.pcb,loaded.index):k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
+    board.teaching=!loaded&&k!=='file'&&k!=='real';
     external=loaded?Audit.verify(board,loaded):k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
     if(external)Audit.requireMatch(external);
     change=loaded?.target?Audit.infer(board,loaded.target):k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;

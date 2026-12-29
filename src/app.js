@@ -49,6 +49,7 @@
     const k=scenario.value;
     const loaded=collection.get(k);
     board=loaded?BoardFile.parse(loaded.pcb,loaded.index):k==='real'?BoardFile.parse(official.pcb,official.index):k==='file'?fileBoard:BoardFile.parse(Lab(k==='eco'?'branch':k));
+    board.teaching=!loaded&&k!=='file'&&k!=='real';
     external=loaded?Audit.verify(board,loaded):k==='file'?fileCheck:k==='eco'?Audit.verify(board,{enet:ExampleIntent()}):null;
     if(external)Audit.requireMatch(external);
     change=loaded?.target?Audit.infer(board,loaded.target):k==='file'?fileChange:k==='eco'?Audit.infer(board,ExampleIntent('swap')):null;

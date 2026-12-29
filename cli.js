@@ -6,12 +6,12 @@ const read=f=>fs.readFileSync(f,'utf8');
 function main(args){
   const [src,mode,...rest]=args;
   if(!src||src==='--help'){
-    console.log('node cli.js demo:branch move R4.2 J2.3\nnode cli.js <board.epcb2> <move A B|swap A B|audit|eco target.enet> [--project=path.eprj3] [--enet=original.enet] [--probe=FlyingProbeTesting.json] [--max=0..4] [--keep=id,id] [--block=pin,pin] [--margin=mil]');
+    console.log('node cli.js demo:branch move R4.2 J2.3\nnode cli.js <board.epcb2> <move A B|swap A B|audit|eco target.enet> [--project=path.eprj3] [--enet=original.enet] [--probe=FlyingProbeTesting.json] [--max=0..4] [--keep=id,id] [--block=pin,pin] [--margin=mil] [--format=svg]');
     return;
   }
   if(!['move','swap','audit','eco'].includes(mode))throw Error('请选择 move、swap、audit 或 eco');
   const query={},sources={};
-  let target,project;
+  let target,project,svg=false;
   if(mode==='eco')target=read(rest.shift());
   else if(mode!=='audit'){query.mode=mode;query.from=rest.shift();query.to=rest.shift()}
   const seen=new Set();
@@ -24,6 +24,7 @@ function main(args){
     else if(k==='--enet')sources.enet=read(v);
     else if(k==='--probe')sources.probeData=read(v);
     else if(mode==='audit')throw Error('校验模式不支持该参数 '+k);
+    else if(k==='--format'&&v==='svg')svg=true;
     else if(k==='--max')query.maxCuts=Number(v);
     else if(k==='--margin')query.margin=Number(v);
     else if(k==='--keep')query.keep=v.split(',');
@@ -41,7 +42,10 @@ function main(args){
   }
   A.requireMatch(audit);
   if(mode==='eco')Object.assign(query,A.infer(board,target));
-  const result=R.report(R.plan(board,query));
+  board.teaching=src.startsWith('demo:');
+  const plan=R.plan(board,query);
+  const result=R.report(plan);
+  if(svg&&result.best){console.log(require('./src/brief')(plan));return}
   if(audit.results.length)result.crossCheck=audit;
   console.log(JSON.stringify(result,null,2));
   if(!result.best)process.exitCode=2;
